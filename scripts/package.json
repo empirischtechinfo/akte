@@ -1,0 +1,9 @@
+{
+  "name": "akte-maintainer-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Maintainer scripts for akte. Not part of the Python package.",
+  "dependencies": {
+    "acorn": "^8.12.0"
+  }
+}

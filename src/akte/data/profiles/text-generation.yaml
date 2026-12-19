@@ -1,0 +1,140 @@
+id: text-generation
+version: 1
+tasks: [text-generation, image-text-to-text]
+title: Text generation (LLMs)
+description: >-
+  Pretraining, fine-tuning (SFT, DPO/ORPO), LoRA adapters, distillation and
+  merges of language models. The project fixes the evaluation suite, so every
+  build is scored with the same benchmarks, harness and shots. For quantized
+  models, use the quantization profile.
+
+metrics:
+  accuracy:        {name: "Accuracy", goal: max, range: [0, 1]}
+  accuracy_norm:   {name: "Length-normalised accuracy", goal: max, range: [0, 1]}
+  exact_match:     {name: "Exact match", goal: max, range: [0, 1]}
+  f1:              {name: "Token F1", goal: max, range: [0, 1]}
+  pass_at_1:       {name: "pass@1", goal: max, range: [0, 1]}
+  pass_at_10:      {name: "pass@10", goal: max, range: [0, 1]}
+  bleu:            {name: "BLEU", goal: max, range: [0, 100]}
+  rouge_l:         {name: "ROUGE-L", goal: max, range: [0, 1]}
+  perplexity:      {name: "Perplexity", goal: min, range: [1, null]}
+  loss:            {name: "Cross-entropy loss", goal: min, range: [0, null]}
+  win_rate:        {name: "Win rate vs reference", goal: max, range: [0, 1]}
+  valid_json_rate: {name: "Valid JSON rate", goal: max, range: [0, 1], description: "Outputs that parse as JSON"}
+  schema_valid_rate: {name: "Schema-valid rate", goal: max, range: [0, 1], description: "Outputs that pass the target JSON schema (e.g. Palace configs)"}
+  task_success_rate: {name: "Task success rate", goal: max, range: [0, 1], description: "Outputs that pass an end-to-end check (e.g. palace --dry-run)"}
+  evasion_rate:    {name: "Detector evasion rate", goal: max, range: [0, 1], description: "Share of outputs a detector misses (red-teaming models)"}
+  throughput_tok_s: {name: "Tokens per second", goal: max, range: [0, null], scope: model}
+  latency_p50_s:   {name: "Latency p50 (s)", goal: min, range: [0, null], scope: model}
+  latency_p95_s:   {name: "Latency p95 (s)", goal: min, range: [0, null], scope: model}
+  ttft_ms:         {name: "Time to first token (ms)", goal: min, range: [0, null], scope: model}
+  peak_vram_gb:    {name: "Peak VRAM (GB)", goal: min, range: [0, null], scope: model}
+
+requires:
+  metrics: []   # the project's eval suite decides; every listed metric is required
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, context_length, chat_template, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    context_length: {type: integer, minimum: 1}
+    chat_template: {type: [string, "null"], description: "Template name or path (e.g. chatml), or null for a base model"}
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets:
+      type: object
+      description: The benchmark suite, fixed for the project
+      minProperties: 1
+      propertyNames: {pattern: "^[a-z0-9][a-z0-9_-]*$", not: {const: model}}
+      additionalProperties: {$ref: "#/$defs/llm_eval_set"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+  $defs:
+    llm_eval_set:
+      allOf:
+        - {$ref: "#/$defs/eval_set"}
+        - type: object
+          required: [harness, shots]
+          properties:
+            harness:
+              type: object
+              required: [name, version]
+              properties:
+                name: {type: string, description: "lm-evaluation-harness, lighteval, custom, ..."}
+                version: {type: string}
+            shots: {type: integer, minimum: 0}
+            decoding: {type: object, description: "e.g. {temperature: 0, max_new_tokens: 512}"}
+
+build:
+  type: object
+  required: [method, base_model, seed, framework, precision, data, training]
+  properties:
+    method: {enum: [pretrain, continued_pretrain, sft, preference, adapter, distill, merge]}
+    base_model: {$ref: "#/$defs/base_model"}
+    adapter: {$ref: "#/$defs/adapter", description: "Required when method is adapter"}
+    preference:
+      type: object
+      description: Required when method is preference
+      required: [algorithm, beta]
+      properties:
+        algorithm: {enum: [dpo, orpo, kto, simpo, ipo]}
+        beta: {type: number, exclusiveMinimum: 0}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    precision: {enum: [bf16, fp16, fp32, fp8]}
+    data:
+      type: object
+      required: [train]
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+        prompt_template: {type: string}
+    training:
+      type: object
+      required: [learning_rate, effective_batch_size, max_seq_len]
+      properties:
+        learning_rate: {type: number, exclusiveMinimum: 0}
+        effective_batch_size: {type: integer, minimum: 1}
+        max_seq_len: {type: integer, minimum: 1}
+        epochs: {type: number, exclusiveMinimum: 0}
+        steps: {type: integer, minimum: 1}
+        tokens_seen: {type: integer, minimum: 1, description: "Required for pretraining"}
+        schedule: {type: string}
+  allOf:
+    - if: {properties: {method: {const: adapter}}}
+      then: {required: [adapter]}
+    - if: {properties: {method: {const: preference}}}
+      then: {required: [preference]}
+    - if: {properties: {method: {enum: [pretrain]}}}
+      then: {properties: {training: {required: [tokens_seen]}}}
+      else: {properties: {base_model: {not: {type: "null"}}}}
+
+# Shaped like Qwen2.5-Coder-32B-Palace-LoRA (metric values illustrative: its card reports none).
+example:
+  project:
+    version: 1
+    context_length: 8192
+    chat_template: chatml
+    benchmark_hardware: 1x A100 80GB, vLLM, batch 1
+    eval_sets:
+      palace_val:
+        source: hf:empirischtech/Palace-Config-Repair
+        revision: null
+        split: validation
+        metrics: [valid_json_rate, schema_valid_rate, task_success_rate]
+        harness: {name: custom, version: "1.0"}
+        shots: 0
+        decoding: {temperature: 0, max_new_tokens: 2048}
+    primary_metric: palace_val.task_success_rate
+  build:
+    method: adapter
+    base_model: {id: Qwen/Qwen2.5-Coder-32B-Instruct, revision: null}
+    adapter: {type: qlora, rank: 64, alpha: 128, dropout: 0.05, target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj], base_quantization: nf4}
+    seed: 17
+    framework: {name: axolotl, version: 0.17.0}
+    precision: bf16
+    data:
+      train: [{source: hf:empirischtech/Palace-Config-Repair, split: train, rows: 3097}]
+      prompt_template: "chatml, loss on responses only"
+    training: {learning_rate: 0.0001, effective_batch_size: 16, max_seq_len: 8192, epochs: 3, schedule: "cosine, warmup 0.03"}
+  metrics:
+    palace_val: {valid_json_rate: 0.99, schema_valid_rate: 0.95, task_success_rate: 0.88}

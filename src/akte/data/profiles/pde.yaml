@@ -1,0 +1,156 @@
+id: pde
+version: 1
+tasks: ["*"]   # the task catalog has no PDE task: pick this profile with --profile pde, e.g. with --task other
+title: PDE surrogates and foundation models
+description: >-
+  Models that predict how physical fields evolve on a regular grid in one, two
+  or three dimensions: neural operators, PDE/CFD surrogates and foundation
+  models like poseidon and walrus. Every eval set gives its own grid and
+  channels, so one project can score a model on several PDE families. The
+  project says which error it is ranked by with error_metric.
+
+metrics:
+  vrmse_mean:      {name: "VRMSE, mean over channels", goal: min, range: [0, null], description: "RMSE divided by the standard deviation of the true field, per channel, then averaged (as in The Well and walrus)"}
+  vrmse:           {name: "VRMSE per channel", goal: min, range: [0, null], per: channel}
+  nrmse_mean:      {name: "NRMSE, mean over channels", goal: min, range: [0, null], description: "RMSE divided by a scale of the true field, per channel, then averaged. akte.yaml says which scale in nrmse_scale"}
+  nrmse:           {name: "NRMSE per channel", goal: min, range: [0, null], per: channel}
+  rel_l1:          {name: "Relative L1 error", goal: min, range: [0, null]}
+  rel_l2:          {name: "Relative L2 error", goal: min, range: [0, null]}
+  correlation:     {name: "Pearson correlation per channel", goal: max, range: [-1, 1], per: channel}
+  rollout_vrmse:   {name: "Rollout VRMSE", goal: min, range: [0, null], per: any, description: "VRMSE of an autoregressive rollout at a step or over a window of steps, e.g. rollout_vrmse.step20 or rollout_vrmse.steps6_12"}
+  rollout_nrmse:   {name: "Rollout NRMSE", goal: min, range: [0, null], per: any, description: "NRMSE of an autoregressive rollout at a step or over a window of steps, e.g. rollout_nrmse.step20"}
+  retention_ratio: {name: "Error ratio vs base model", goal: min, range: [0, null], per: any, description: "Error divided by the base model's on an older data family (below 1 = better), e.g. retention_ratio.ce"}
+  latency_ms:      {name: "Latency per step (ms)", goal: min, range: [0, null], scope: model}
+
+requires:
+  by:
+    error_metric:
+      vrmse: [vrmse_mean, vrmse]
+      nrmse: [nrmse_mean, nrmse]
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, error_metric, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    error_metric: {enum: [vrmse, nrmse], description: "The error the primary eval set must report, as a mean and per channel: vrmse (The Well, walrus) or nrmse (poseidon)"}
+    nrmse_scale: {enum: [range, rms], description: "What NRMSE divides each channel's RMSE by: its value range or its RMS in the true data. Required when error_metric is nrmse"}
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets:
+      type: object
+      description: The evaluation suite, fixed for the project. One entry per eval set (often one per PDE family); name them freely.
+      minProperties: 1
+      propertyNames: {pattern: "^[a-z0-9][a-z0-9_-]*$", not: {const: model}}
+      additionalProperties: {$ref: "#/$defs/pde_eval_set"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+  if: {required: [error_metric], properties: {error_metric: {const: nrmse}}}
+  then: {required: [nrmse_scale]}
+  $defs:
+    pde_eval_set:
+      allOf:
+        - $ref: "#/$defs/eval_set"
+        - type: object
+          required: [grid, channels]
+          properties:
+            grid: {type: array, items: {type: integer, minimum: 1}, minItems: 1, maxItems: 3, description: "Points per spatial axis: [x], [height, width] or [depth, height, width]"}
+            channels: {type: array, items: {type: string, pattern: "^[A-Za-z0-9_]+$"}, minItems: 1, uniqueItems: true, description: "Field names in order, e.g. [density, pressure, velocity_x, velocity_y]. Per-channel metrics are reported for each one"}
+            boundary_conditions: {type: object, additionalProperties: {type: string}, description: "Per axis, e.g. {x: periodic, y: wall}"}
+            time_steps: {type: integer, minimum: 1, description: "Snapshots in each trajectory"}
+
+build:
+  type: object
+  required: [base_model, method, seed, framework, input_steps, output_steps, conditioning, normalization, data, training]
+  properties:
+    base_model: {$ref: "#/$defs/base_model"}
+    method: {enum: [from_scratch, finetune]}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    input_steps: {type: integer, minimum: 1, description: "Snapshots the model gets as input, e.g. 1 for poseidon (with a lead time)"}
+    output_steps: {type: integer, minimum: 1, description: "Snapshots the model predicts in one call"}
+    conditioning:
+      type: [object, "null"]
+      description: "Extra inputs and how they are encoded, e.g. {lead_time: k/(T-1)}, or null"
+    normalization:
+      description: "none, {mean: [...], std: [...]}, {stats_file: path shipped with the model}, or {method: text}"
+      oneOf:
+        - const: none
+        - type: object
+          required: [mean, std]
+          properties:
+            mean: {type: array, items: {type: number}}
+            std: {type: array, items: {type: number}}
+        - type: object
+          required: [stats_file]
+          properties:
+            stats_file: {type: string}
+        - type: object
+          required: [method]
+          properties:
+            method: {type: string, minLength: 1}
+    data:
+      type: object
+      required: [train]
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+        replay: {type: array, items: {$ref: "#/$defs/dataset_ref"}, description: "Older data mixed in to avoid forgetting"}
+    training:
+      type: object
+      required: [epochs, batch_size, learning_rate, loss]
+      properties:
+        epochs: {type: integer, minimum: 1}
+        samples_per_epoch: {type: integer, minimum: 1, description: "When an epoch is a fixed number of samples, not one pass over the data"}
+        batch_size: {type: integer, minimum: 1}
+        learning_rate: {type: number, exclusiveMinimum: 0}
+        loss: {type: string}
+        optimizer: {type: string}
+        schedule: {type: string}
+        time_stride: {type: [integer, string], description: "Steps between input snapshots, e.g. 1, or 1-5 at random"}
+
+# Shaped like a walrus fine-tune on PDEBench 3D compressible Navier-Stokes
+# (polymathic-ai/walrus_ft_CNS3D_64_Turb), also scored on a 2D family with fewer
+# channels. The model settings and training settings follow the walrus model card
+# and AMD's walrus fine-tuning blog. The sources and metric values are illustrative.
+example:
+  project:
+    version: 1
+    error_metric: vrmse
+    eval_sets:
+      cns3d-turb:
+        source: s3://my-bucket/datasets/pdebench-cns3d-turb
+        revision: v1
+        split: test
+        grid: [64, 64, 64]
+        channels: [density, pressure, Vx, Vy, Vz]
+        boundary_conditions: {x: periodic, y: periodic, z: periodic}
+        metrics: [vrmse_mean, vrmse, rollout_vrmse, correlation]
+      cns2d-rand:
+        source: s3://my-bucket/datasets/pdebench-cns2d-rand
+        revision: v1
+        split: test
+        grid: [128, 128]
+        channels: [density, pressure, Vx, Vy]
+        boundary_conditions: {x: periodic, y: periodic}
+        metrics: [vrmse_mean, vrmse]
+    primary_metric: cns3d-turb.vrmse_mean
+  build:
+    base_model: {id: polymathic-ai/walrus, revision: null}
+    method: finetune
+    seed: 0
+    framework: {name: torch, version: 2.8.0}
+    input_steps: 3
+    output_steps: 1
+    conditioning: null
+    normalization: {method: "RMS over space and time; the predicted change is rescaled by the RMS of the change"}
+    data:
+      train: [{source: s3://my-bucket/datasets/pdebench-cns3d-turb, split: train}]
+    training: {epochs: 50, samples_per_epoch: 2000, batch_size: 1, learning_rate: 0.00008, loss: "per-field normalized L1", optimizer: AdamW, schedule: "inverse square root, 10 warm-up and 10 cool-down epochs"}
+  metrics:
+    cns3d-turb:
+      vrmse_mean: 0.21
+      vrmse: {density: 0.16, pressure: 0.12, Vx: 0.25, Vy: 0.26, Vz: 0.26}
+      rollout_vrmse: {step10: 0.48}
+      correlation: {density: 0.98, pressure: 0.99, Vx: 0.96, Vy: 0.96, Vz: 0.96}
+    cns2d-rand:
+      vrmse_mean: 0.09
+      vrmse: {density: 0.07, pressure: 0.06, Vx: 0.11, Vy: 0.12}

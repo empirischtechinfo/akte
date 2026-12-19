@@ -1,0 +1,145 @@
+id: text-classification
+version: 1
+tasks: [text-classification]
+title: Text classification
+description: >-
+  Labels for a text, including detectors that run at fixed operating points
+  (like the paratrace AI-text detectors).
+
+metrics:
+  accuracy:        {name: "Accuracy", goal: max, range: [0, 1]}
+  f1_macro:        {name: "Macro F1", goal: max, range: [0, 1]}
+  f1:              {name: "F1 per class", goal: max, range: [0, 1], per: label}
+  precision:       {name: "Precision per class", goal: max, range: [0, 1], per: label}
+  recall:          {name: "Recall per class", goal: max, range: [0, 1], per: label}
+  auroc:           {name: "AUROC", goal: max, range: [0, 1], description: "Threshold-free ranking quality (positive = AI)"}
+  auprc:           {name: "AUPRC", goal: max, range: [0, 1]}
+  tpr_at_fpr_1pct: {name: "TPR at 1% FPR", goal: max, range: [0, 1], description: "Recall when the threshold lets 1% of negatives through, set on this eval set"}
+  tpr_at_fpr_5pct: {name: "TPR at 5% FPR", goal: max, range: [0, 1]}
+  tpr:             {name: "TPR at an operating point", goal: max, range: [0, 1], per: operating_point, description: "Share of positives caught with the build's own threshold"}
+  fpr:             {name: "FPR at an operating point", goal: min, range: [0, 1], per: operating_point, description: "Share of negatives flagged with the build's own threshold"}
+  ece:             {name: "Expected calibration error", goal: min, range: [0, 1]}
+  latency_ms:      {name: "Latency (ms)", goal: min, range: [0, null], scope: model, description: "One 512-token window, on benchmark_hardware"}
+  throughput:      {name: "Texts per second", goal: max, range: [0, null], scope: model}
+
+requires:
+  metrics: [accuracy, f1_macro, f1]
+  match_keys:
+    - [thresholds, operating_points]   # a build gives a threshold for every operating point
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, labels, multi_label, input, operating_points, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    labels: {$ref: "#/$defs/labels"}
+    multi_label: {type: boolean}
+    input:
+      type: object
+      required: [max_tokens, windowing, languages]
+      properties:
+        max_tokens: {type: integer, minimum: 1}
+        windowing:
+          description: "null, or how long texts are split and scores combined"
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [window, overlap, aggregation]
+              properties:
+                window: {type: integer, minimum: 1}
+                overlap: {type: integer, minimum: 0}
+                aggregation: {enum: [mean, max, mean_logodds]}
+        languages: {type: array, items: {type: string}, minItems: 1}
+    operating_points:
+      type: object
+      description: "Named decision thresholds, e.g. {strict: {target_fpr: 0.01}}. Use {} if the model has none."
+      propertyNames: {pattern: "^[a-z0-9_]+$"}
+      additionalProperties:
+        type: object
+        required: [target_fpr]
+        properties:
+          target_fpr: {type: [number, "null"], minimum: 0, maximum: 1}
+          description: {type: string}
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets: {$ref: "#/$defs/eval_sets"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+
+build:
+  type: object
+  required: [base_model, method, seed, framework, data, training, thresholds]
+  properties:
+    base_model: {$ref: "#/$defs/base_model"}
+    method: {enum: [from_scratch, finetune, adapter]}
+    adapter: {$ref: "#/$defs/adapter", description: "Required when method is adapter"}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    data:
+      type: object
+      required: [train]
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+    training:
+      type: object
+      required: [epochs, batch_size, learning_rate, max_tokens]
+      properties:
+        epochs: {type: number, exclusiveMinimum: 0}
+        batch_size: {type: integer, minimum: 1}
+        learning_rate: {type: number, exclusiveMinimum: 0}
+        max_tokens: {type: integer, minimum: 1}
+        stages: {type: array, description: "Sequential training stages, if more than one"}
+    thresholds:
+      type: object
+      description: "The calibrated score threshold for each operating point"
+      additionalProperties: {type: number}
+  allOf:
+    - if: {properties: {method: {const: adapter}}}
+      then: {required: [adapter]}
+
+# Shaped like paratrace-v10 (numbers illustrative).
+example:
+  project:
+    version: 1
+    labels: {0: human, 1: ai_assisted, 2: ai_generated}
+    multi_label: false
+    input:
+      max_tokens: 512
+      windowing: {window: 512, overlap: 128, aggregation: mean_logodds}
+      languages: [en]
+    operating_points:
+      strict: {target_fpr: 0.01, description: "flags about 1% of human texts"}
+      lenient: {target_fpr: 0.05}
+    benchmark_hardware: 1x L40S, batch 32, bf16
+    eval_sets:
+      test: {source: hf:empirischtech/paratrace-open-data, revision: null, split: test, metrics: [accuracy, f1_macro, f1, auroc, tpr, fpr]}
+      raid: {source: hf:liamdugan/raid, revision: null, split: test, metrics: [auroc, tpr_at_fpr_1pct]}
+      human_holdout: {source: s3://my-bucket/eval/human-2026, revision: v1, metrics: [fpr]}
+    primary_metric: test.auroc
+  build:
+    base_model: {id: Qwen/Qwen3-4B-Base, revision: null}
+    method: adapter
+    adapter: {type: lora, rank: 16, alpha: 32, dropout: 0.05, target_modules: all-linear, base_quantization: none}
+    seed: 13
+    framework: {name: transformers, version: 4.57.1}
+    data:
+      train: [{source: hf:empirischtech/paratrace-open-data, split: train, rows: 1260000}]
+    training:
+      epochs: 1
+      batch_size: 64
+      learning_rate: 0.0001
+      max_tokens: 512
+      stages:
+        - {rows: 2590000, epochs: 1, learning_rate: 0.0001}
+        - {rows: 499000, epochs: 1, learning_rate: 0.00005}
+    thresholds: {strict: 0.1698, lenient: 0.081}
+  metrics:
+    test:
+      accuracy: 0.97
+      f1_macro: 0.95
+      auroc: 0.997
+      f1: {human: 0.98, ai_assisted: 0.90, ai_generated: 0.97}
+      tpr: {strict: 0.96, lenient: 0.985}
+      fpr: {strict: 0.0104, lenient: 0.049}
+    raid: {auroc: 0.991, tpr_at_fpr_1pct: 0.924}
+    human_holdout:
+      fpr: {strict: 0.002, lenient: 0.03}

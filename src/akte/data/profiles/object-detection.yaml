@@ -1,0 +1,114 @@
+id: object-detection
+version: 1
+tasks: [object-detection]
+title: Object detection
+description: >-
+  Boxes with a class and a score for each object (YOLOX, DETR, ...), scored with
+  COCO-style metrics. Fits the yolox-pylon models.
+
+# The only metric ids builds may report (plus custom.*). Values are fractions, not percent.
+metrics:
+  map:        {name: "mAP@[.50:.95]", goal: max, range: [0, 1], description: "AP averaged over IoU 0.50 to 0.95 (COCO's main score)"}
+  map50:      {name: "AP@.50", goal: max, range: [0, 1], description: "AP at IoU 0.50 (the PASCAL VOC metric)"}
+  map75:      {name: "AP@.75", goal: max, range: [0, 1], description: "AP at IoU 0.75 (strict)"}
+  map_small:  {name: "AP small", goal: max, range: [0, 1], description: "AP for objects under 32x32 pixels"}
+  map_medium: {name: "AP medium", goal: max, range: [0, 1], description: "AP for objects from 32x32 to 96x96 pixels"}
+  map_large:  {name: "AP large", goal: max, range: [0, 1], description: "AP for objects over 96x96 pixels"}
+  ar100:      {name: "AR@100", goal: max, range: [0, 1], description: "Recall with up to 100 detections per image"}
+  ap:         {name: "AP per class", goal: max, range: [0, 1], per: label, description: "mAP@[.50:.95] for one class"}
+  ar:         {name: "AR per class", goal: max, range: [0, 1], per: label, description: "AR@100 for one class"}
+  precision:  {name: "Precision", goal: max, range: [0, 1], description: "At the project's score threshold"}
+  recall:     {name: "Recall", goal: max, range: [0, 1], description: "At the project's score threshold"}
+  latency_ms: {name: "Latency (ms)", goal: min, range: [0, null], scope: model, description: "Forward pass + NMS for one image, on benchmark_hardware"}
+  fps:        {name: "Images per second", goal: max, range: [0, null], scope: model, description: "On benchmark_hardware"}
+
+requires:
+  metrics: [map, map50, ap]   # on the primary eval set; ap for every class
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, labels, input, boxes, postprocess, benchmark_hardware, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    labels: {$ref: "#/$defs/labels"}
+    input: {$ref: "#/$defs/image_input"}
+    boxes:
+      type: object
+      description: How predicted boxes are written
+      required: [format, units]
+      properties:
+        format: {enum: [xyxy, xywh, cxcywh]}
+        units: {enum: [pixels, normalized], description: "Pixels of the original image, or 0-1"}
+    postprocess:
+      type: object
+      description: Settings used when scoring and serving
+      required: [score_threshold, nms_iou, max_detections]
+      properties:
+        score_threshold: {type: number, minimum: 0, maximum: 1}
+        nms_iou: {type: number, minimum: 0, maximum: 1, description: "Overlap above which duplicate boxes are removed"}
+        max_detections: {type: integer, minimum: 1}
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets: {$ref: "#/$defs/eval_sets"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+
+build:
+  type: object
+  required: [base_model, method, seed, framework, data, training, checkpoint_format]
+  properties:
+    base_model: {$ref: "#/$defs/base_model"}
+    method: {enum: [from_scratch, finetune]}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    data:
+      type: object
+      required: [train]
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+    training:
+      type: object
+      required: [epochs, batch_size, learning_rate, input_size, augmentation]
+      properties:
+        epochs: {type: integer, minimum: 1}
+        batch_size: {type: integer, minimum: 1}
+        learning_rate: {type: number, exclusiveMinimum: 0}
+        input_size: {type: array, items: {type: integer, minimum: 1}, minItems: 2, maxItems: 2, description: "[height, width] used in training"}
+        augmentation: {type: object, description: "e.g. {mosaic: 1.0, mixup: 1.0, hflip: 0.5}"}
+    checkpoint_format: {enum: [pytorch, safetensors, onnx, torchscript, tensorrt]}
+
+# Illustrative values (shaped like yolox-pylon-m), used by the tests and `akte profiles show --example`.
+example:
+  project:
+    version: 1
+    labels: {0: person, 1: car, 2: traffic_cone}
+    input: {size: [640, 640], resize: letterbox, channel_order: BGR, pixel_scale: "0-255", normalization: none, layout: NCHW}
+    boxes: {format: xyxy, units: pixels}
+    postprocess: {score_threshold: 0.25, nms_iou: 0.45, max_detections: 100}
+    benchmark_hardware: 1x A100 80GB, batch 1, fp16
+    eval_sets:
+      test:
+        source: s3://my-bucket/datasets/cones-val
+        revision: v3
+        split: validation
+        metrics: [map, map50, map75, map_small, map_medium, map_large, ar100, ap]
+    primary_metric: test.map
+  build:
+    base_model: {id: megvii/yolox_m, revision: null}
+    method: finetune
+    seed: 42
+    framework: {name: yolox, version: 0.3.0}
+    data:
+      train:
+        - {source: hf:detection-datasets/coco, split: train, rows: 118287}
+        - {source: s3://my-bucket/datasets/cones, revision: v3, split: train, rows: 30000}
+    training:
+      epochs: 300
+      batch_size: 64
+      learning_rate: 0.01
+      input_size: [640, 640]
+      augmentation: {mosaic: 1.0, mixup: 1.0, hflip: 0.5}
+    checkpoint_format: pytorch
+  metrics:
+    test: {map: 0.47, map50: 0.65, map75: 0.51, map_small: 0.29, map_medium: 0.52, map_large: 0.61, ar100: 0.60,
+           ap: {person: 0.55, car: 0.47, traffic_cone: 0.78}}
+    model: {latency_ms: 2.6}

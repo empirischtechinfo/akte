@@ -1,0 +1,9 @@
+akte
+Copyright 2026 EmpirischTech
+
+This product includes software developed at EmpirischTech.
+
+This product includes data from the @huggingface/tasks package
+(https://github.com/huggingface/huggingface.js/tree/main/packages/tasks),
+Copyright (c) 2023 Hugging Face, licensed under the MIT License.
+See src/akte/data/HF_TASKS_LICENSE.

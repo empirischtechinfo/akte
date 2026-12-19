@@ -1,0 +1,136 @@
+id: quantization
+version: 1
+tasks: ["*"]   # works with any task: the project says which one in base_task
+title: Quantization
+description: >-
+  A quantized version of one base model (GPTQ, AWQ, GGUF, bitsandbytes, ...).
+  One project per base model; each build is one quantization of it. The project
+  records the base model's own scores, so every build shows what it kept.
+
+metrics:
+  size_gb:          {name: "Size on disk (GB)", goal: min, range: [0, null], scope: model}
+  compression_ratio: {name: "Base size / quantized size", goal: max, range: [0, null], scope: model}
+  peak_vram_gb:     {name: "Peak VRAM (GB)", goal: min, range: [0, null], scope: model}
+  throughput_tok_s: {name: "Tokens per second", goal: max, range: [0, null], scope: model}
+  latency_p50_s:    {name: "Latency p50 (s)", goal: min, range: [0, null], scope: model}
+  latency_p95_s:    {name: "Latency p95 (s)", goal: min, range: [0, null], scope: model}
+  ttft_ms:          {name: "Time to first token (ms)", goal: min, range: [0, null], scope: model}
+  perplexity:       {name: "Perplexity", goal: min, range: [1, null]}
+  kl_divergence:    {name: "KL divergence from base", goal: min, range: [0, null], description: "Mean per-token KL between base and quantized output distributions"}
+  top1_agreement:   {name: "Top-1 token agreement with base", goal: max, range: [0, 1]}
+  accuracy:         {name: "Accuracy", goal: max, range: [0, 1]}
+  accuracy_norm:    {name: "Length-normalised accuracy", goal: max, range: [0, 1]}
+  exact_match:      {name: "Exact match", goal: max, range: [0, 1]}
+  pass_at_1:        {name: "pass@1", goal: max, range: [0, 1]}
+  f1:               {name: "F1", goal: max, range: [0, 1]}
+  map:              {name: "mAP (quantized detectors)", goal: max, range: [0, 1]}
+  f1_macro:         {name: "Macro F1 (quantized classifiers)", goal: max, range: [0, 1]}
+
+requires:
+  model_metrics: [size_gb]   # on top of everything the eval suite lists
+  baseline: true             # project.baseline must give the base model's value for every eval metric
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, base_task, base_model, base_size_gb, benchmark_hardware, eval_sets, baseline, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    base_task: {type: string, description: "The base model's task from `akte tasks`, e.g. text-generation"}
+    base_model:
+      type: object
+      required: [id, revision]
+      properties:
+        id: {type: string, minLength: 1}
+        revision: {type: string, minLength: 7, description: "Commit hash of the base weights: required, so every build quantizes the same model"}
+    base_size_gb: {type: number, exclusiveMinimum: 0}
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets:
+      type: object
+      minProperties: 1
+      propertyNames: {pattern: "^[a-z0-9][a-z0-9_-]*$", not: {const: model}}
+      additionalProperties:
+        allOf:
+          - {$ref: "#/$defs/eval_set"}
+          - type: object
+            properties:
+              harness: {type: object, required: [name, version], properties: {name: {type: string}, version: {type: string}}}
+              shots: {type: integer, minimum: 0}
+    baseline:
+      type: object
+      description: "The base model's own scores, as <eval set>.<metric>: value, measured once with the same suite"
+      minProperties: 1
+      additionalProperties: {type: number}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+
+build:
+  type: object
+  required: [quantization, tool]
+  properties:
+    quantization:
+      type: object
+      description: The settings, as in the tool's own config (cross-checked with quantize_config.json if shipped)
+      required: [method, bits, group_size, format]
+      properties:
+        method: {enum: [gptq, awq, gguf, bnb_nf4, bnb_int8, fp8, hqq, exl2, smoothquant, onnx_int8, other]}
+        bits: {type: number, exclusiveMinimum: 0, maximum: 16}
+        group_size: {type: [integer, "null"], description: "-1 or null = per channel"}
+        act_order: {type: [boolean, "null"], description: "GPTQ desc_act"}
+        symmetric: {type: [boolean, "null"]}
+        damp_percent: {type: [number, "null"]}
+        true_sequential: {type: [boolean, "null"]}
+        quantize_lm_head: {type: boolean}
+        format: {type: string, description: "Checkpoint format, e.g. gptq, gguf, awq, safetensors"}
+        gguf_type: {type: [string, "null"], description: "e.g. Q4_K_M"}
+    calibration:
+      type: object
+      description: Data used to calibrate the quantization; required for gptq and awq
+      required: [source, samples, seq_len]
+      properties:
+        source: {type: string}
+        revision: {type: [string, "null"]}
+        split: {type: [string, "null"]}
+        samples: {type: integer, minimum: 1}
+        seq_len: {type: integer, minimum: 1}
+        seed: {type: integer}
+    tool:
+      type: object
+      description: What did the quantization
+      required: [name, version]
+      properties:
+        name: {enum: [gptqmodel, auto-gptq, autoawq, llama.cpp, bitsandbytes, optimum, llm-compressor, other]}
+        version: {type: string}
+    post_training:
+      description: "Training after quantization (QAT, QLoRA), or leave it out"
+      type: object
+      required: [method, data, steps]
+      properties:
+        method: {enum: [qat, qlora, lora]}
+        data: {$ref: "#/$defs/training_data"}
+        steps: {type: integer, minimum: 1}
+  allOf:
+    - if: {properties: {quantization: {properties: {method: {enum: [gptq, awq]}}}}}
+      then: {required: [calibration]}
+
+# Shaped like Chaperone-Coder-1.0-DeepSeek-Coder-33B-Instruct-GPTQ-Int8: the quantization
+# settings are from its quantize_config.json; revision, calibration and scores are illustrative.
+example:
+  project:
+    version: 1
+    base_task: text-generation
+    base_model: {id: deepseek-ai/deepseek-coder-33b-instruct, revision: replace-with-commit-hash}
+    base_size_gb: 66.5
+    benchmark_hardware: 1x A100 80GB PCIe, vLLM, concurrency 1, max_tokens 512
+    eval_sets:
+      humaneval: {source: hf:openai/openai_humaneval, revision: null, split: test, metrics: [pass_at_1], harness: {name: lm-evaluation-harness, version: 0.4.9}, shots: 0}
+      wikitext2: {source: hf:Salesforce/wikitext, revision: null, split: test, metrics: [perplexity], harness: {name: gptqmodel-ppl, version: 4.0.0}, shots: 0}
+    baseline: {humaneval.pass_at_1: 0.79, wikitext2.perplexity: 6.12}
+    primary_metric: humaneval.pass_at_1
+  build:
+    quantization: {method: gptq, bits: 8, group_size: 128, act_order: true, symmetric: true, damp_percent: 0.05, true_sequential: true, quantize_lm_head: false, format: gptq}
+    calibration: {source: hf:allenai/c4, split: train, samples: 256, seq_len: 2048, seed: 0}
+    tool: {name: gptqmodel, version: 4.0.0}
+  metrics:
+    humaneval: {pass_at_1: 0.78}
+    wikitext2: {perplexity: 6.15}
+    model: {size_gb: 35.2, throughput_tok_s: 31.5}

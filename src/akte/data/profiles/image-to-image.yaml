@@ -1,0 +1,115 @@
+id: image-to-image
+version: 1
+tasks: [image-to-image]
+title: Image-to-image and field prediction
+description: >-
+  Models that output an image or a grid of physical values: restoration and
+  super-resolution, or PDE/CFD surrogates like the poseidon models. The project
+  says which with output_kind.
+
+metrics:
+  psnr:            {name: "PSNR (dB)", goal: max, range: [0, null]}
+  ssim:            {name: "SSIM", goal: max, range: [0, 1]}
+  lpips:           {name: "LPIPS", goal: min, range: [0, 1]}
+  fid:             {name: "FID", goal: min, range: [0, null]}
+  mae:             {name: "Mean absolute error", goal: min, range: [0, null]}
+  rmse:            {name: "RMSE", goal: min, range: [0, null]}
+  nrmse_mean:      {name: "NRMSE, mean over channels", goal: min, range: [0, null], description: "RMSE divided by each channel's value range, then averaged"}
+  nrmse:           {name: "NRMSE per channel", goal: min, range: [0, null], per: channel}
+  rel_l1:          {name: "Relative L1 error", goal: min, range: [0, null]}
+  rel_l2:          {name: "Relative L2 error", goal: min, range: [0, null]}
+  correlation:     {name: "Field correlation per channel", goal: max, range: [-1, 1], per: channel}
+  rollout_nrmse:   {name: "Rollout NRMSE at a step", goal: min, range: [0, null], per: any, description: "Autoregressive rollout error, qualified by step, e.g. rollout_nrmse.step20"}
+  retention_ratio: {name: "Error ratio vs base model", goal: min, range: [0, null], per: any, description: "Error divided by the base model's on an older data family (below 1 = better), e.g. retention_ratio.ce"}
+  latency_ms:      {name: "Latency (ms)", goal: min, range: [0, null], scope: model}
+
+requires:
+  by:
+    output_kind:
+      image: [psnr, ssim]
+      physical_field: [nrmse_mean, nrmse]
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, output_kind, channels, resolution, normalization, conditioning, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    output_kind: {enum: [image, physical_field]}
+    channels: {type: array, items: {type: string, pattern: "^[A-Za-z0-9_]+$"}, minItems: 1, uniqueItems: true, description: "Channel names in order, e.g. [rho, u, v, p] or [R, G, B]"}
+    resolution: {type: array, items: {type: integer, minimum: 1}, minItems: 2, maxItems: 2, description: "[height, width] of the grid"}
+    normalization:
+      description: "none, {mean: [...], std: [...]}, or {stats_file: path shipped with the model}"
+      oneOf:
+        - const: none
+        - type: object
+          required: [mean, std]
+          properties:
+            mean: {type: array, items: {type: number}}
+            std: {type: array, items: {type: number}}
+        - type: object
+          required: [stats_file]
+          properties:
+            stats_file: {type: string}
+    conditioning:
+      type: [object, "null"]
+      description: "Extra inputs and how they are encoded, e.g. {lead_time: k/(T-1), frames: 21}, or null"
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets: {$ref: "#/$defs/eval_sets"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+
+build:
+  type: object
+  required: [base_model, method, seed, framework, data, training]
+  properties:
+    base_model: {$ref: "#/$defs/base_model"}
+    method: {enum: [from_scratch, finetune]}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    data:
+      type: object
+      required: [train]
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+        replay: {type: array, items: {$ref: "#/$defs/dataset_ref"}, description: "Older data mixed in to avoid forgetting"}
+    training:
+      type: object
+      required: [epochs, batch_size, learning_rate, loss]
+      properties:
+        epochs: {type: integer, minimum: 1}
+        batch_size: {type: integer, minimum: 1}
+        learning_rate: {type: number, exclusiveMinimum: 0}
+        loss: {type: string}
+        optimizer: {type: string}
+        schedule: {type: string}
+
+# Shaped like poseidon-b-joint-cyl-kh. nrmse_mean values and settings are from its card;
+# per-channel values are illustrative.
+example:
+  project:
+    version: 1
+    output_kind: physical_field
+    channels: [rho, u, v, p]
+    resolution: [128, 128]
+    normalization: {stats_file: norm_stats_used.json}
+    conditioning: {lead_time: "k/(T-1), T = 21", frames: 21}
+    eval_sets:
+      cylinder: {source: hf:empirischtech/pyfr-cylinder-kh, revision: null, split: cylinder_holdout, metrics: [nrmse_mean, nrmse, rollout_nrmse, correlation]}
+      khc: {source: hf:empirischtech/pyfr-cylinder-kh, revision: null, split: khc_holdout, metrics: [nrmse_mean]}
+    primary_metric: cylinder.nrmse_mean
+  build:
+    base_model: {id: camlab-ethz/Poseidon-B, revision: null}
+    method: finetune
+    seed: 0
+    framework: {name: transformers+scOT, version: 4.29.2}
+    data:
+      train: [{source: hf:empirischtech/pyfr-cylinder-kh, split: train}]
+      replay: [{source: "poseidon pretraining: CE family"}, {source: "poseidon pretraining: RP family"}]
+    training: {epochs: 50, batch_size: 192, learning_rate: 0.0002, loss: L1, optimizer: AdamW, schedule: "OneCycle, 10% warm-up"}
+  metrics:
+    cylinder:
+      nrmse_mean: 0.018
+      nrmse: {rho: 0.004, u: 0.021, v: 0.025, p: 0.022}
+      correlation: {rho: 0.999, u: 0.99, v: 0.985, p: 0.988}
+      rollout_nrmse: {step20: 0.017}
+    khc: {nrmse_mean: 0.0377}

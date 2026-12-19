@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "akte"
+version = "0.3.0"
+description = "Keep ML training runs (models, configs, metrics) and datasets versioned in S3."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+dependencies = [
+    "boto3>=1.36",
+    "typer>=0.12",
+    "rich>=13.7",
+    "pyyaml>=6.0",
+    "jsonschema>=4.18",
+    "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "moto[s3]>=5.0"]
+
+[project.scripts]
+akte = "akte.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/akte"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

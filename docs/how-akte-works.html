@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How akte works</title>
+<meta name="claude:search" content="An interactive explainer of the akte code, a Python CLI and library that keeps machine-learning training runs and datasets in an S3 bucket. Pick a command such as push, pull, compare or datasets push to see a sequence diagram of its calls through cli.py, vault.py, store.py and the bucket, with numbered steps and line references. Also shows a module map, the bucket layout, the profile checks and the design rules. A code walkthrough, architecture guide and flow chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e4f1e9);--mute:light-dark(#555555,#9db6a8);--line:light-dark(#cfcfcf,#2a4a3d);
+--em:light-dark(#00a86b,#2fd18e);--tint:light-dark(#e1f5eb,#0e2d21);--code:light-dark(#f4f4f1,#0a2219);
+--gb:light-dark(#00a86b,#0f5c3f);--gi:light-dark(#03130c,#e4f1e9);
+--pk:light-dark(#ffd6e0,#3b1823);--pi:light-dark(#0b0b0b,#f6e6eb);
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.rule{border-top:2px solid var(--ink)}
+h1,h2,h3{margin:0;font-weight:800;line-height:1.05}
+h1{font-size:clamp(38px,5.2vw,52px);letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.3vw,38px);letter-spacing:-.01em;max-width:26ch}
+h3{font-size:18px;line-height:1.25;font-weight:700}
+p{margin:0}
+code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}
+a{color:inherit}
+.ref{font:13px/1.5 var(--mono);color:var(--mute);margin-top:4px;overflow-wrap:anywhere}
+button:focus-visible,li:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+.top{background:var(--gb);color:var(--gi)}
+.top a:focus-visible,.top button:focus-visible{outline-color:var(--gi)}
+.lead{font-size:clamp(17px,1.6vw,19px);max-width:62ch;margin-top:16px}
+.links{display:flex;gap:20px;margin-top:18px;font-size:15.5px;font-weight:600}
+.links a{text-decoration:none;border-bottom:2px solid currentColor;padding:6px 0 2px}
+.cmds{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.cmds button{font:600 15px/1 var(--mono);min-height:44px;padding:0 16px;border:2px solid var(--gi);background:transparent;color:var(--gi);border-radius:4px;cursor:pointer}
+.cmds button[aria-pressed=true]{background:var(--gi);color:var(--gb)}
+
+.flow{display:grid;gap:20px 36px;grid-template-areas:"intro" "dia" "list"}
+@media(min-width:1000px){.flow{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-areas:"intro dia" "list dia";grid-template-rows:auto 1fr}.dia{position:sticky;top:12px;align-self:start}}
+.intro{grid-area:intro}
+.ex{font-size:14px;color:var(--mute)}
+.cl{font:700 16px/1.45 var(--mono);overflow-wrap:anywhere;margin-top:2px}
+.sum{margin-top:10px;max-width:60ch}
+.dia{grid-area:dia;margin:0}
+#seqwrap{overflow-x:auto}
+#seq{display:block;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
+#seq .life{stroke:var(--line);stroke-width:1.5;stroke-dasharray:3 4}
+#seq rect{fill:var(--bg);stroke:currentColor;stroke-width:1.4}
+#seq .bk rect{fill:var(--pk)}
+#seq .lt{font-size:13.5px;font-weight:700;text-anchor:middle;fill:currentColor}
+#seq .ls{font-size:12px;text-anchor:middle;fill:var(--mute)}
+#seq .off{opacity:.28}
+#seq .ar{stroke:currentColor;stroke-width:1.4;fill:none}
+#seq .ah{fill:currentColor}
+#seq .lb{font-size:12.5px;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+#seq .nc{fill:var(--ink)}
+#seq .nt{font-size:11px;font-weight:700;text-anchor:middle;fill:var(--bg)}
+#seq .dot{fill:var(--bg);stroke:currentColor;stroke-width:1.6}
+#seq .ph line{stroke:currentColor;stroke-width:1}
+#seq .ph text{font-weight:800}
+#seq .st{cursor:pointer}
+#seq .st.on .ar{stroke:var(--em);stroke-width:3}
+#seq .st.on .ah,#seq .st.on .nc{fill:var(--em)}
+#seq .st.on .nt{fill:#03130c}
+#seq .st.on .lb{font-weight:700}
+
+.steps{grid-area:list;list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:10px;border-radius:6px;cursor:pointer}
+.steps li.on{background:var(--tint)}
+.num{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;display:grid;place-items:center}
+.steps li.on .num{background:var(--em);color:#03130c}
+.sl{font-weight:700;line-height:1.35}
+.dir{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.sd{margin-top:4px}
+.steps li.ph{display:block;cursor:default;margin-top:10px;padding:12px 10px 6px;border-top:2px solid var(--ink);border-radius:0;font-weight:800}
+.steps li.ph:first-child{margin-top:0}
+
+.mods{display:grid;gap:28px 48px;margin-top:28px}
+@media(min-width:1000px){.mods{grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr);align-items:start}}
+.mapf{margin:0}
+.mapw{overflow-x:auto}
+.map{display:block;width:100%;min-width:640px;max-width:780px;color:var(--ink)}
+.map rect,.map .bkt{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+.map .bkt{fill:var(--pk)}
+.map text{fill:currentColor}
+.map .t1{font-size:14.5px;font-weight:800;text-anchor:middle}
+.map .big{font-size:17px}
+.map .sm{font-size:13px}
+.map .t2{font-size:12.5px;text-anchor:middle;fill:var(--mute)}
+.map .t3{font-size:13px;text-anchor:middle}
+.map .ln{stroke:currentColor;stroke-width:1.5;fill:none}
+.map .al{font-size:12.5px}
+.map .ac{text-anchor:middle}
+.bars h3{margin-bottom:12px}
+.bar{display:grid;grid-template-columns:7.2em minmax(0,1fr) 2.6em;gap:10px;align-items:center;padding:4px 0;font-size:14.5px}
+.bar .n{font-family:var(--mono);font-size:13.5px}
+.bar .b span{display:block;height:12px;background:var(--ink);min-width:2px}
+.bar.core .b span{background:var(--em)}
+.bar b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.note{font-size:14.5px;color:var(--mute);margin-top:12px}
+.codebox{border:2px solid var(--ink);border-radius:6px;margin-top:32px;max-width:900px}
+.codebox .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-bottom:1px solid var(--line);font-weight:600}
+.codebox pre{margin:0;padding:14px 16px;font:14px/1.6 var(--mono);background:var(--code);border-radius:0 0 4px 4px}
+.copy{min-height:44px;padding:0 18px;font-family:inherit;font-weight:700;font-size:15px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer}
+
+.pink{background:var(--pk);color:var(--pi)}
+.pink a:focus-visible{outline-color:var(--pi)}
+.tree{margin-top:26px;border-top:2px solid currentColor}
+.tree .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:2px 28px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.tree .p{font:14.5px/1.5 var(--mono);padding-left:calc(var(--d)*1.5em);overflow-wrap:anywhere}
+.tree .t{font-size:15.5px}
+.chg{display:inline-block;margin-left:6px;padding:0 8px;border-radius:3px;background:var(--pi);color:var(--pk);font-size:13px;font-weight:700;line-height:1.6}
+@media(max-width:700px){.tree .r{grid-template-columns:minmax(0,1fr)}.tree .t{padding-left:calc(var(--d)*1.5em)}}
+.cache{margin-top:18px;font-size:15.5px;max-width:80ch}
+
+.intro2{margin-top:14px;max-width:66ch}
+.cols{display:grid;gap:32px 56px;margin-top:28px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.forms{border-top:2px solid var(--ink)}
+.form{display:grid;grid-template-columns:9em minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.form .k{font:700 15px/1.4 var(--mono)}
+.form .w{display:block;font:400 14px/1.4 "Schibsted Grotesk",system-ui,sans-serif;color:var(--mute);margin-top:2px}
+@media(max-width:520px){.form{grid-template-columns:minmax(0,1fr);gap:4px}}
+.key{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 6px;margin:14px 0 18px}
+.part{display:grid;gap:6px;max-width:16em}
+.tok,.sep{font:700 clamp(24px,3vw,34px)/1.15 var(--mono)}
+.tok{padding:4px 10px;border-radius:4px;justify-self:start}
+.sep{padding-top:4px}
+.t-a{background:var(--em);color:#03130c}
+.t-b{background:var(--pk);color:var(--pi)}
+.t-c{box-shadow:inset 0 0 0 2px var(--ink)}
+.cap{font-size:14.5px;line-height:1.35;font-weight:700}
+.cap small{display:block;font-size:13.5px;font-weight:400;color:var(--mute)}
+.facts{margin:0;padding-left:1.1em}
+.facts li{margin:6px 0}
+.reg{margin-top:30px;padding:18px 20px;background:var(--tint);border-radius:6px;max-width:900px}
+.reg p{margin-top:6px}
+.cat{margin-top:22px;font-size:15px;color:var(--mute);max-width:90ch}
+
+.chain{display:grid;gap:10px;list-style:none;padding:0;margin:24px 0 0}
+@media(min-width:900px){.chain{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.chain li{border:2px solid var(--ink);border-radius:6px;padding:14px 16px}
+.chain li b{display:block;font:700 14.5px/1.4 var(--mono);overflow-wrap:anywhere}
+.chain li span{display:block;margin-top:6px;font-size:15px}
+.chain li.win{background:var(--em);border-color:var(--em);color:#03130c}
+.order{font-size:14.5px;color:var(--mute);margin-top:10px}
+.cfg{margin-top:18px;max-width:80ch}
+
+.rules{display:grid;gap:0 48px;margin-top:24px;border-top:2px solid var(--ink)}
+@media(min-width:800px){.rules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){.rules{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rules>div{padding:16px 0;border-bottom:1px solid var(--line)}
+.rules p{margin-top:6px}
+.foot{padding-block:24px 40px;border-top:1px solid var(--line);font-size:14.5px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band top">
+ <div class="wrap">
+  <h1>How akte works</h1>
+  <p class="lead">akte keeps each training run in your own S3 bucket: the model, configs, metrics and data. It also keeps named versions of datasets there. There is no database and no server. Each run is a folder, and its <code>manifest.json</code> is the record. Pick a command to follow its path through the code.</p>
+  <nav class="links scroll" aria-label="Sections"><a href="#flow">Flow</a><a href="#modules">Modules</a><a href="#bucket">Bucket</a><a href="#checks">Checks</a><a href="#config">Config</a><a href="#rules">Rules</a></nav>
+  <div class="cmds" role="group" aria-label="Command">
+   <button type="button" id="b-push" data-k="push" aria-pressed="true">push</button>
+   <button type="button" id="b-init" data-k="init" aria-pressed="false">init</button>
+   <button type="button" id="b-check" data-k="check" aria-pressed="false">check</button>
+   <button type="button" id="b-ls" data-k="ls" aria-pressed="false">ls</button>
+   <button type="button" id="b-show" data-k="show" aria-pressed="false">show</button>
+   <button type="button" id="b-compare" data-k="compare" aria-pressed="false">compare</button>
+   <button type="button" id="b-pull" data-k="pull" aria-pressed="false">pull</button>
+   <button type="button" id="b-alias" data-k="alias" aria-pressed="false">alias set</button>
+   <button type="button" id="b-datasets" data-k="datasets" aria-pressed="false">datasets</button>
+   <button type="button" id="b-datasets-push" data-k="datasets-push" aria-pressed="false">datasets push</button>
+   <button type="button" id="b-datasets-pull" data-k="datasets-pull" aria-pressed="false">datasets pull</button>
+  </div>
+ </div>
+</header>
+
+<section class="band" id="flow" aria-label="Command flow">
+ <div class="wrap flow">
+  <div class="intro">
+   <p class="ex">Example command</p>
+   <p class="cl" id="cl">akte push -M out/ --build build.yaml --metrics metrics.json</p>
+   <p class="sum" id="sum">Two phases. plan_push() reads and checks everything and writes nothing. execute_push() uploads, and it writes manifest.json last, so a push that stops halfway leaves no visible run.</p>
+  </div>
+  <figure class="dia">
+   <div id="seqwrap"><svg id="seq" role="img" aria-label="Sequence diagram of akte push"></svg></div>
+   <figcaption>Each arrow is one call, in order. A ring on store.py marks a request to S3: every S3 request goes through S3Store. Faded lanes take no part in this command.</figcaption>
+  </figure>
+  <ol class="steps" id="steps"></ol>
+ </div>
+</section>
+
+<section class="band rule" id="modules">
+ <div class="wrap">
+  <h2>Every command goes through Vault, and only store.py calls S3</h2>
+  <div class="mods">
+   <figure class="mapf">
+    <div class="mapw">
+     <svg class="map" viewBox="0 0 720 528" role="img" aria-label="Module map: cli.py and your own Python code both call the Vault class in vault.py. Vault uses settings.py, utils.py, errors.py, profiles.py, tasks.py, manifest.py and datasets.py, and it reaches the S3 bucket only through store.py.">
+      <defs><marker id="mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect x="110" y="12" width="220" height="56" rx="6"/>
+      <text class="t1" x="220" y="36">cli.py</text>
+      <text class="t2" x="220" y="55">the akte command</text>
+      <rect x="390" y="12" width="220" height="56" rx="6"/>
+      <text class="t1" x="500" y="36">Your Python code</text>
+      <text class="t2" x="500" y="55">from akte import Vault</text>
+      <path class="ln" d="M220 68L298 110" marker-end="url(#mh)"/>
+      <path class="ln" d="M500 68L422 110" marker-end="url(#mh)"/>
+      <text class="al" x="246" y="102" text-anchor="end">Vault(load_settings())</text>
+      <text class="al" x="474" y="102">Vault.from_settings()</text>
+      <rect x="250" y="112" width="220" height="210" rx="6"/>
+      <text class="t1 big" x="360" y="157">vault.py</text>
+      <text class="t2" x="360" y="176">class Vault</text>
+      <text class="t3" x="360" y="205">plan_push → execute_push</text>
+      <text class="t3" x="360" y="224">runs · get · resolve</text>
+      <text class="t3" x="360" y="243">pull · aliases</text>
+      <text class="t3" x="360" y="262">datasets · push_dataset</text>
+      <text class="t1 sm" x="360" y="289">builds every S3 key</text>
+      <rect x="10" y="112" width="150" height="48" rx="6"/><text class="t1" x="85" y="132">settings.py</text><text class="t2" x="85" y="150">files + AKTE_*</text>
+      <rect x="10" y="166" width="150" height="48" rx="6"/><text class="t1" x="85" y="186">utils.py</text><text class="t2" x="85" y="204">hash · walk · git</text>
+      <rect x="10" y="220" width="150" height="48" rx="6"/><text class="t1" x="85" y="240">errors.py</text><text class="t2" x="85" y="258">VaultError</text>
+      <rect x="560" y="112" width="150" height="48" rx="6"/><text class="t1" x="635" y="132">profiles.py</text><text class="t2" x="635" y="150">checks the forms</text>
+      <rect x="560" y="166" width="150" height="48" rx="6"/><text class="t1" x="635" y="186">tasks.py</text><text class="t2" x="635" y="204">task catalog</text>
+      <rect x="560" y="220" width="150" height="48" rx="6"/><text class="t1" x="635" y="240">manifest.py</text><text class="t2" x="635" y="258">the run record</text>
+      <rect x="560" y="274" width="150" height="48" rx="6"/><text class="t1" x="635" y="294">datasets.py</text><text class="t2" x="635" y="312">refs · versions</text>
+      <path class="ln" d="M250 136H162" marker-end="url(#mh)"/><text class="al ac" x="205" y="129">loads</text>
+      <path class="ln" d="M250 190H162" marker-end="url(#mh)"/><text class="al ac" x="205" y="183">uses</text>
+      <path class="ln" d="M250 244H162" marker-end="url(#mh)"/><text class="al ac" x="205" y="237">raises</text>
+      <path class="ln" d="M470 136H558" marker-end="url(#mh)"/><text class="al ac" x="515" y="129">checks</text>
+      <path class="ln" d="M470 190H558" marker-end="url(#mh)"/><text class="al ac" x="515" y="183">looks up</text>
+      <path class="ln" d="M470 244H558" marker-end="url(#mh)"/><text class="al ac" x="515" y="237">builds</text>
+      <path class="ln" d="M470 298H558" marker-end="url(#mh)"/><text class="al ac" x="515" y="291">hashes</text>
+      <path class="ln" d="M360 322V368" marker-end="url(#mh)"/>
+      <text class="al" x="372" y="350">read · write · create · upload · download · list</text>
+      <rect x="250" y="372" width="220" height="52" rx="6"/>
+      <text class="t1" x="360" y="394">store.py</text>
+      <text class="t2" x="360" y="413">class S3Store: every S3 call</text>
+      <path class="ln" d="M360 424V452" marker-end="url(#mh)"/>
+      <text class="al" x="372" y="443">boto3 over HTTPS</text>
+      <path class="bkt" d="M288 462L298 510Q360 524 422 510L432 462Z"/>
+      <ellipse class="bkt" cx="360" cy="462" rx="72" ry="9"/>
+      <text class="t1" x="360" y="496">S3 bucket</text>
+     </svg>
+    </div>
+    <figcaption>The CLI and your own Python code drive the same Vault class. To use GCS, Azure or a local disk, write one class with the methods of S3Store.</figcaption>
+   </figure>
+   <div class="bars">
+    <h3>Lines per file</h3>
+    <div class="bar"><span class="n">cli.py</span><span class="b"><span style="width:100%"></span></span><b>1,010</b></div>
+    <div class="bar core"><span class="n">vault.py</span><span class="b"><span style="width:90.3%"></span></span><b>912</b></div>
+    <div class="bar"><span class="n">profiles.py</span><span class="b"><span style="width:48.8%"></span></span><b>493</b></div>
+    <div class="bar"><span class="n">utils.py</span><span class="b"><span style="width:18.8%"></span></span><b>190</b></div>
+    <div class="bar"><span class="n">datasets.py</span><span class="b"><span style="width:14.6%"></span></span><b>147</b></div>
+    <div class="bar"><span class="n">store.py</span><span class="b"><span style="width:11.8%"></span></span><b>119</b></div>
+    <div class="bar"><span class="n">settings.py</span><span class="b"><span style="width:11.7%"></span></span><b>118</b></div>
+    <div class="bar"><span class="n">tasks.py</span><span class="b"><span style="width:11.5%"></span></span><b>116</b></div>
+    <div class="bar"><span class="n">manifest.py</span><span class="b"><span style="width:7.7%"></span></span><b>78</b></div>
+    <div class="bar"><span class="n">__init__.py</span><span class="b"><span style="width:2.5%"></span></span><b>25</b></div>
+    <div class="bar"><span class="n">errors.py</span><span class="b"><span style="width:0.6%"></span></span><b>6</b></div>
+    <p class="note">cli.py is the largest file because it formats every table. init and compare also keep some logic there. The rest of the logic is in vault.py.</p>
+   </div>
+  </div>
+  <div class="codebox">
+   <div class="hd"><span>The same two-phase pushes, from Python</span><button type="button" class="copy" id="copy">Copy</button></div>
+<pre id="py">from akte import Vault
+
+vault = Vault.from_settings()        # the same four settings sources as the CLI
+plan = vault.plan_push(models="out/", build="build.yaml", metrics_file="metrics.json")
+print(plan.manifest.run_id, plan.upload_bytes, plan.warnings)
+manifest = vault.execute_push(plan, aliases=["candidate"])   # vault.push(...) does both
+
+version = vault.push_dataset("data/", name="cylinder-kh")    # plan_dataset_push + execute_dataset_push
+print(version.ref)                                           # cylinder-kh@v1</pre>
+  </div>
+ </div>
+</section>
+
+<section class="band pink" id="bucket">
+ <div class="wrap">
+  <h2>Each run is a folder that manifest.json closes</h2>
+  <div class="tree">
+   <div class="r" style="--d:0"><span class="p">s3://&lt;bucket&gt;/&lt;prefix&gt;/</span><span class="t">The prefix defaults to akte.</span></div>
+   <div class="r" style="--d:1"><span class="p">projects/&lt;project&gt;/</span><span class="t">One folder per project.</span></div>
+   <div class="r" style="--d:2"><span class="p">project.json</span><span class="t">Task, profile and akte.yaml, with older definitions in a history list. The first push creates it with a conditional write. <b class="chg">changes</b></span></div>
+   <div class="r" style="--d:2"><span class="p">runs/&lt;run_id&gt;/</span><span class="t">One folder per push. A run id is the UTC time plus 6 random hex digits, for example 20261218-091503-3fa9c1.</span></div>
+   <div class="r" style="--d:3"><span class="p">model/ · config/ · extra/</span><span class="t">Your files. A pushed folder keeps its name, for example model/out/model.bin.</span></div>
+   <div class="r" style="--d:3"><span class="p">metrics/&lt;file&gt;</span><span class="t">The metrics file you pushed.</span></div>
+   <div class="r" style="--d:3"><span class="p">project/akte.yaml</span><span class="t">The project definition this build used.</span></div>
+   <div class="r" style="--d:3"><span class="p">build/build.yaml</span><span class="t">This build’s form.</span></div>
+   <div class="r" style="--d:3"><span class="p">env/uv.lock …</span><span class="t">Lockfiles from the folder you pushed from.</span></div>
+   <div class="r" style="--d:3"><span class="p">git/diff.patch</span><span class="t">Uncommitted changes to tracked files, if there were any.</span></div>
+   <div class="r" style="--d:3"><span class="p"><b>manifest.json</b></span><span class="t"><b>Written last: the commit marker.</b> It lists every file with its size and SHA-256.</span></div>
+   <div class="r" style="--d:2"><span class="p">aliases/&lt;name&gt;.json</span><span class="t">{run_id, set_at, set_by} <b class="chg">changes</b></span></div>
+   <div class="r" style="--d:1"><span class="p">datasets/&lt;fingerprint&gt;.json</span><span class="t">The file list of one exact dataset. The fingerprint is the SHA-256 of the sorted list.</span></div>
+   <div class="r" style="--d:1"><span class="p">datasets/names/&lt;name&gt;/&lt;version&gt;.json</span><span class="t">A named version, for example cylinder-kh/v1.json: fingerprint, files, size, who and when. A conditional write creates it last, and it never changes.</span></div>
+   <div class="r" style="--d:1"><span class="p">blobs/sha256/&lt;ab&gt;/&lt;sha256&gt;</span><span class="t">Each data file once, by content, shared by every run and project.</span></div>
+  </div>
+  <p class="cache">On your machine, <code>~/.cache/akte/&lt;bucket&gt;/&lt;prefix&gt;/&lt;project&gt;/&lt;run_id&gt;.json</code> keeps each manifest after its first download. Dataset file lists and named versions go in <code>.datasets/</code>, next to the project folders.</p>
+ </div>
+</section>
+
+<section class="band" id="checks">
+ <div class="wrap">
+  <h2>A push must pass its profile before anything is uploaded</h2>
+  <p class="intro2">A profile says what every build of a task must record. A project uses its task’s own profile, or generic, unless .akte.toml names another one.</p>
+  <div class="cols">
+   <div class="forms">
+    <div class="form"><p class="k">akte.yaml<span class="w">once per project</span></p><div><p>Labels, input format, eval sets and the primary metric, checked against the profile’s JSON Schema. A field still set to FILL_IN fails.</p><p class="ref">profiles.py:234-286</p></div></div>
+    <div class="form"><p class="k">build.yaml<span class="w">every build</span></p><div><p>Base model, seed, data and settings, checked against a second JSON Schema. text-classification also wants one threshold per operating point. Each <code>akte:&lt;name&gt;@&lt;version&gt;</code> must name a stored dataset.</p><p class="ref">profiles.py:289-304 · vault.py:535-552</p></div></div>
+    <div class="form"><p class="k">metrics<span class="w">every build</span></p><div><p>Each key must be known, finite and in range, and each required metric must be there.</p><p class="ref">profiles.py:307-386</p></div></div>
+   </div>
+   <div>
+    <h3>How a metric key is built</h3>
+    <div class="key" role="img" aria-label="The key test.ap.traffic_cone is an eval set, a metric and a qualifier">
+     <div class="part"><span class="tok t-a">test</span><span class="cap">eval set<small>declared in akte.yaml</small></span></div>
+     <span class="sep">.</span>
+     <div class="part"><span class="tok t-b">ap</span><span class="cap">metric<small>named by the profile</small></span></div>
+     <span class="sep">.</span>
+     <div class="part"><span class="tok t-c">traffic_cone</span><span class="cap">qualifier<small>a label, channel or operating point</small></span></div>
+    </div>
+    <ul class="facts">
+     <li><code>model.latency_ms</code>: numbers about the model itself use the scope <code>model</code>.</li>
+     <li><code>custom.my_score</code>: any name, never checked.</li>
+     <li><code>0.91</code>, never <code>91</code>: values are fractions. NaN and infinity fail.</li>
+    </ul>
+   </div>
+  </div>
+  <div class="reg">
+   <h3>The registration</h3>
+   <p>The first push writes project.json. After that, the project’s task and profile never change: a new task needs a new project name. A changed akte.yaml needs <code>version</code> + 1, and compare warns when two runs used different versions.</p>
+   <p class="ref">vault.py:239-289 · cli.py:536-539</p>
+  </div>
+  <p class="cat">Profiles: generic, image-classification, image-segmentation, image-to-image, object-detection, pde, quantization, text-classification, text-generation. Tasks: the 57 tasks of @huggingface/tasks 0.22.67.</p>
+ </div>
+</section>
+
+<section class="band rule" id="config">
+ <div class="wrap">
+  <h2>Settings come from four places, and the last one wins</h2>
+  <ol class="chain">
+   <li><b>~/.config/akte/config.toml</b><span>This machine. Written by <code>init --global</code>.</span></li>
+   <li><b>.akte.toml</b><span>This project, in the current folder or a parent. Written by <code>init</code>.</span></li>
+   <li><b>AKTE_* variables</b><span>For example <code>AKTE_BUCKET</code>.</span></li>
+   <li class="win"><b>Flags and arguments</b><span><code>init</code> flags, or <code>Vault.from_settings(bucket=…)</code>.</span></li>
+  </ol>
+  <p class="order">Read from left to right: a later value replaces an earlier one. settings.py:67-79</p>
+  <p class="cfg">The S3 settings are <code>bucket</code>, <code>prefix</code>, <code>region</code>, <code>endpoint_url</code> and <code>aws_profile</code> (settings.py:30-39). Credentials never go in these files: boto3 finds them in <code>AWS_ACCESS_KEY_ID</code> and <code>AWS_SECRET_ACCESS_KEY</code>, <code>~/.aws</code>, an SSO login or an instance role. <code>AKTE_PROFILE</code> sets the task profile. The AWS profile is <code>AKTE_AWS_PROFILE</code>.</p>
+  <p class="cfg">akte does not read the files and variables of mlvault, its old name. When a command stops with an error, it prints a hint for each old file or variable that it finds (settings.py:82-101).</p>
+ </div>
+</section>
+
+<section class="band rule" id="rules">
+ <div class="wrap">
+  <h2>Six rules hold the design together</h2>
+  <div class="rules">
+   <div><h3>Runs never change</h3><p>A fix is a new push, and changed data is a new dataset version. That is why manifests and dataset records can stay in the local cache forever.</p><p class="ref">vault.py:563-580 · vault.py:767-785</p></div>
+   <div><h3>The manifest goes last</h3><p>It is the commit marker. A run folder without one is invisible, so a broken upload never leaves a broken run.</p><p class="ref">vault.py:490-494 · vault.py:575-577</p></div>
+   <div><h3>Data is stored by content</h3><p>Each data file once, under its SHA-256, shared by every run, project and named dataset. An unchanged dataset uploads nothing.</p><p class="ref">vault.py:211-212 · vault.py:406-416 · vault.py:523-533</p></div>
+   <div><h3>Few objects change</h3><p>Aliases, and project.json when the akte.yaml version goes up. project.json keeps the old definitions in its history list.</p><p class="ref">vault.py:630-637 · vault.py:456-467</p></div>
+   <div><h3>No database</h3><p>A list is an S3 prefix listing plus cached manifests. <code>akte datasets</code> reads the manifests of every project. Add an index only when that gets slow.</p><p class="ref">vault.py:556-588 · vault.py:856-894</p></div>
+   <div><h3>Library first</h3><p>cli.py reads flags and prints. vault.py holds the logic, and store.py holds the S3 calls.</p><p class="ref">cli.py · vault.py · store.py</p></div>
+  </div>
+ </div>
+</section>
+
+<footer class="band foot"><div class="wrap"><p>Written from the akte 0.3.0 source: 11 Python files, 3,214 lines. Line numbers refer to that version.</p></div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LANES=[
+ {k:'R',t:'profiles.py',s:'+ tasks.py'},
+ {k:'L',t:'Local files',s:'disk and git'},
+ {k:'C',t:'cli.py',s:'commands'},
+ {k:'V',t:'vault.py',s:'Vault'},
+ {k:'S',t:'store.py',s:'S3Store'},
+ {k:'B',t:'S3 bucket',s:'your bucket'}
+];
+const NAME={R:'profiles.py, tasks.py',L:'local files',C:'cli.py',V:'vault.py',S:'store.py',B:'S3 bucket'};
+const FLOWS={
+ push:{cmd:'akte push -M out/ --build build.yaml --metrics metrics.json',
+  sum:'Two phases. plan_push() reads and checks everything and writes nothing. execute_push() uploads, and it writes manifest.json last, so a push that stops halfway leaves no visible run.',
+  steps:[
+  'plan_push(): reads and checks, writes nothing',
+  ['C','L','load_settings()','Reads ~/.config/akte/config.toml, then .akte.toml, then the AKTE_* variables. Vault(settings) makes the S3 client, with no network call yet.','cli.py:339 · settings.py:67-79 · vault.py:171-184'],
+  ['C','V','plan_push(…)','The CLI passes the paths and options. Python code calls the same method.','cli.py:340 · vault.py:314'],
+  ['V','R','resolve task + profile','tasks.describe() gives {id, subtask, catalog}. profiles.resolve() picks the task’s own profile, unless .akte.toml names one.','vault.py:338-339'],
+  ['V','L','read akte.yaml, build.yaml','The SHA-256 of the normalised akte.yaml identifies the project definition.','vault.py:340-342'],
+  ['V','B','GET project.json','check_registration(): a project’s task and profile never change, and a different akte.yaml needs a higher version.','vault.py:343 · vault.py:239-274'],
+  ['V','L','collect files, params, metrics, git','Walks the model, config and extra paths. Flattens YAML, JSON and TOML configs into params, reads every number in the metrics file, and records the git commit, the diff and any lockfiles.','vault.py:346-373'],
+  ['V','R','check against the profile','check_project, check_build and check_metrics. One problem stops the push here, before any upload.','vault.py:375-387'],
+  ['V','B','HEAD datasets/names/…','Only when build.yaml or akte.yaml names a stored dataset as akte:<name>@<version>. A missing version or an unknown name stops the push here.','vault.py:388-391 · vault.py:535-552'],
+  ['V','L','SHA-256 of every file','akte.yaml and build.yaml join the run files. Each file becomes a FileEntry and an upload to runs/<run_id>/<kind>/….','vault.py:392-404'],
+  ['V','B','HEAD dataset, then blobs','Each data file is hashed. If datasets/<fingerprint>.json exists, every blob exists too. If not, 16 threads ask which blobs are missing.','vault.py:406-416 · datasets.py:132-147 · vault.py:518-533'],
+  ['V','V','build the Manifest','Run id, task, profile, build, params, metrics, git, files and data. On a first push, also the project.json record.','vault.py:418-467'],
+  ['V','C','PushPlan','The CLI prints warnings (uncommitted changes, values that look like secrets) and a summary. --dry-run stops here.','vault.py:468-470 · cli.py:354-369'],
+  'execute_push(): writes, manifest last',
+  ['C','V','execute_push(plan)','Starts the progress bar.','cli.py:371-374 · vault.py:472'],
+  ['V','B','create project.json','First push only. A conditional write (If-None-Match: *) lets only one machine register the project. A version bump overwrites the file instead.','vault.py:485-488 · vault.py:276-289 · store.py:72-91'],
+  ['V','B','PUT blobs, dataset, run files','New blobs first, then datasets/<fingerprint>.json, then the run files. Files over 64 MB go up in 64 MB parts, 8 at a time.','vault.py:489 · vault.py:509-516 · store.py:17-21 · store.py:93-94'],
+  ['V','B','PUT manifest.json, last','The commit marker. Until it exists, ls does not list the run, and show or pull report it as incomplete.','vault.py:490-494'],
+  ['V','B','PUT aliases/<name>.json','Only with --alias.','vault.py:495-496 · vault.py:630-637'],
+  ['V','C','Manifest','The CLI prints the run id. In Python, push() returns the Manifest.','vault.py:497 · cli.py:375-378']
+ ]},
+ init:{cmd:'akte init --task object-detection',
+  sum:'Sets up a project folder: .akte.toml and akte.yaml. With --global, init only writes ~/.config/akte/config.toml and tests the bucket (cli.py:218-226).',
+  steps:[
+  ['C','L','read .akte.toml','Keeps the project name if init ran here before. The default name is the folder name.','cli.py:229-233'],
+  ['C','R','look up the task','The task must be in the bundled catalog of 57 Hugging Face tasks.','cli.py:234-236 · tasks.py:79-101'],
+  ['C','L','load_settings() + flags','--bucket, --region and the other flags win over the files and variables.','cli.py:239'],
+  ['C','B','HEAD bucket','vault.store.check() proves that the bucket exists and the credentials work. --no-check skips this step and the next two.','cli.py:241-244 · store.py:48-50'],
+  ['C','V','registration(name)','If the bucket already knows the project, init takes its task and profile. A different --task or --profile is an error.','cli.py:245-261'],
+  ['V','B','GET project.json','','vault.py:234-237'],
+  ['C','R','resolve the profile','Also checks that the task names a subtask when the profile needs one.','cli.py:262-270'],
+  ['C','L','write .akte.toml','Project, task and profile, plus any bucket flags. Commit this file to git.','cli.py:272 · settings.py:111-118'],
+  ['C','L','write akte.yaml','From the registered copy if the bucket has one, else from the profile template with FILL_IN fields. An existing file is checked with check_folder(), never replaced.','cli.py:278-293 · vault.py:83-102']
+ ]},
+ check:{cmd:'akte check --build build.yaml --metrics metrics.json',
+  sum:'The same profile checks as push, with no S3 call. Run it while you fill in akte.yaml, and before a long upload.',
+  steps:[
+  ['C','L','load_settings()','Gives the task and profile from .akte.toml.','cli.py:998'],
+  ['C','L','read the metrics','Only with --metrics or --metric: every number in the file, then the --metric values on top.','cli.py:1000 · vault.py:70-80'],
+  ['C','V','check_folder()','The same checks that push runs in its step 7.','cli.py:997 · vault.py:83-102'],
+  ['V','R','resolve task + profile','Offline: the catalog and the profiles ship inside the package.','vault.py:92-95'],
+  ['V','L','read akte.yaml, build.yaml','build.yaml only with --build.','vault.py:96-99'],
+  ['V','R','check against the profile','JSON Schema for both forms, then metric names, ranges and required metrics.','vault.py:97-101 · profiles.py:234-386'],
+  ['V','C','profile, problems','The CLI prints each problem and exits with code 1, or prints ok.','cli.py:1004-1010']
+ ]},
+ ls:{cmd:'akte ls --sort test.map',
+  sum:'No database: a list is one S3 prefix listing plus the manifests, which stay cached on your machine.',
+  steps:[
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:395'],
+  ['C','V','runs(project)','Committed runs, newest first.','cli.py:396 · vault.py:582-588'],
+  ['V','B','LIST runs/','One listing with a / delimiter gives every run folder.','vault.py:559-561 · store.py:105-113'],
+  ['V','L','read cached manifests','~/.cache/akte/<bucket>/<prefix>/<project>/<run_id>.json. A manifest never changes, so the cache never expires.','vault.py:569-574'],
+  ['V','B','GET new manifest.json','Only for runs that are not in the cache, 16 at a time. A folder with no manifest is a push in progress or one that stopped, and it is skipped.','vault.py:575-577 · vault.py:586-587'],
+  ['V','L','save to the cache','A temp file, then a rename, so no reader sees half a file.','vault.py:579 · vault.py:116-121'],
+  ['V','C','Manifests','Sorted by created_at, newest first.','vault.py:588'],
+  ['C','C','filter and sort','--where KEY=VALUE keeps runs with that tag. --sort ranks by a metric, highest first, or lowest first with --asc.','cli.py:397-402'],
+  ['C','V','definition(), aliases()','Without --sort, the primary metric from the registered akte.yaml. Also the alias names for the aliases column.','cli.py:410-412'],
+  ['V','B','GET project.json, aliases/','Each alias is one small JSON file.','vault.py:307-310 · vault.py:643-651'],
+  ['C','C','print the table','Run, created, aliases, message and the metric columns.','cli.py:413-428']
+ ]},
+ show:{cmd:'akte show production',
+  sum:'One run in full. The ref can be latest, an alias, a run id, or a unique start or end of a run id.',
+  steps:[
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:439'],
+  ['C','V','get(ref)','','cli.py:440 · vault.py:612-618'],
+  ['V','B','resolve the ref','latest lists the runs. An alias reads aliases/<ref>.json. Any other ref must match exactly one run folder.','vault.py:590-610'],
+  ['V','L','cached manifest?','','vault.py:569-574'],
+  ['V','B','GET manifest.json','Only when the cache misses. No manifest means the push never finished, and show stops with an error.','vault.py:575-577 · vault.py:616-617'],
+  ['V','C','Manifest','','vault.py:618'],
+  ['C','V','aliases()','For the alias names of this run.','cli.py:445'],
+  ['V','B','LIST, GET aliases/','','vault.py:643-651'],
+  ['C','C','print the run','Run details, then metrics, build, params and the file list.','cli.py:446-477']
+ ]},
+ compare:{cmd:'akte compare production latest',
+  sum:'Reads two or more manifests, as show does. The comparison itself happens in cli.py.',
+  steps:[
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:490'],
+  ['C','V','get(ref) for each ref','At least two refs.','cli.py:488-491'],
+  ['V','B','resolve, GET manifests','As in show: the cache first, then S3.','vault.py:590-618'],
+  ['V','C','Manifests','','vault.py:618'],
+  ['C','C','metrics and change','Every metric of every run, with its difference to the first run.','cli.py:502-514'],
+  ['C','C','params that differ','Params and build.* values that are not the same in every run. --all shows them all.','cli.py:516-526'],
+  ['C','C','data and code','Data fingerprint and git commit. A * marks uncommitted changes.','cli.py:528-535'],
+  ['C','C','warn on mixed definitions','Different profiles or akte.yaml versions: the scores may not be comparable.','cli.py:536-539']
+ ]},
+ pull:{cmd:'akte pull production --with-data -o restored/',
+  sum:'Downloads a run and checks the SHA-256 of every file it writes.',
+  steps:[
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:559'],
+  ['C','V','get(ref)','Resolves the ref and reads the manifest, as in show.','cli.py:560 · vault.py:612-618'],
+  ['C','V','pull(manifest, dest)','--only picks kinds (model, config, …). --with-data adds the data files.','cli.py:561-564 · vault.py:662-682'],
+  ['V','L','already there?','Each path must stay inside dest. A file that already has the right SHA-256 is skipped, so a second pull is quick.','vault.py:689-696'],
+  ['V','B','GET run files, blobs','Run files come from runs/<run_id>/, data from blobs/. boto3 writes a temp file, then renames it.','vault.py:697 · store.py:96-100'],
+  ['V','L','verify SHA-256','A mismatch deletes the file and stops the pull.','vault.py:698-700'],
+  ['V','L','write manifest.json','A copy of the manifest goes into dest.','vault.py:683']
+ ]},
+ alias:{cmd:'akte alias set production 3fa9c1',
+  sum:'An alias is a small JSON file that names a run, so you can write production instead of a run id.',
+  steps:[
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:592'],
+  ['C','V','set_alias(name, ref)','','cli.py:592 · vault.py:630-637'],
+  ['V','V','check the name','It must start with a letter, so it never looks like a run id. latest is reserved.','vault.py:622-628 · utils.py:28'],
+  ['V','B','resolve, GET manifest','The target must be a committed run.','vault.py:634'],
+  ['V','B','PUT aliases/<name>.json','{run_id, set_at, set_by} replaces the old target. With bucket versioning on, S3 keeps every old target.','vault.py:635-636'],
+  ['V','C','run id','The CLI prints name -> run_id.','vault.py:637 · cli.py:593']
+ ]},
+ datasets:{cmd:'akte datasets',
+  sum:'Lists the stored datasets and the datasets that runs name by source, with the runs that used each one. There is no index: it reads the dataset records and the manifests of every run, from the local cache when it can.',
+  steps:[
+  ['C','L','load_settings()','Finds the bucket and the prefix.','cli.py:646'],
+  ['C','V','datasets(project)','With -p, only the datasets that the runs of one project used. Without it, every project.','cli.py:646 · vault.py:856-859'],
+  ['V','B','LIST datasets/','Each datasets/<fingerprint>.json is one stored dataset.','vault.py:860 · vault.py:808-816'],
+  ['V','B','LIST, GET datasets/names/','Every named version. A version record never changes, so it stays in the local cache after its first read.','vault.py:861-866 · vault.py:787-806 · vault.py:772-785'],
+  ['V','B','LIST projects/','One listing gives every project.','vault.py:868 · vault.py:556-557'],
+  ['V','B','GET project.json','The registered akte.yaml forms, the current one and the ones in the history list, by SHA-256.','vault.py:869 · vault.py:850-854'],
+  ['V','B','LIST runs/, GET manifests','As in ls: the cache first, then S3 for the new runs.','vault.py:870 · vault.py:582-588'],
+  ['V','V','find the uses','A data fingerprint gives a stored dataset, used as data. Each mapping with a source in the run’s build.yaml or akte.yaml gives a reference, used as data.train or eval_sets.test for example. akte:<name>@<version> joins its stored dataset.','vault.py:871-885 · datasets.py:103-114'],
+  ['V','C','Datasets','Most recently used first. The uses of each dataset are newest first.','vault.py:886-894'],
+  ['C','C','print the table','Dataset, kind, fingerprint, revision, files, size, runs and the last use.','cli.py:653-668']
+ ]},
+ 'datasets-push':{cmd:'akte datasets push data/ -n cylinder-kh -m "PyFR export"',
+  sum:'Stores a dataset without a run, under a name and a version. It has the same two phases as push: plan_dataset_push() writes nothing, and execute_dataset_push() writes the name record last.',
+  steps:[
+  'plan_dataset_push(): reads and checks, writes nothing',
+  ['C','L','load_settings()','Finds the bucket and the prefix. A dataset belongs to the bucket, not to one project.','cli.py:750'],
+  ['C','V','plan_dataset_push(…)','The paths, the name, and the optional --version and -m message.','cli.py:751 · vault.py:704-709'],
+  ['V','V','check name and version','Letters, digits, ., _ and -, with a letter or a digit first.','vault.py:710-716 · datasets.py:27-28'],
+  ['V','L','SHA-256 of every file','hash_files() walks the paths. fingerprint() hashes the sorted list of hashes and paths, so the same files always give the same fingerprint.','vault.py:717-719 · datasets.py:132-147'],
+  ['V','B','LIST, GET datasets/names/…','The versions of this name, from the local cache when it can.','vault.py:720 · vault.py:787-806'],
+  ['V','V','next version, or unchanged','If the newest version has the same fingerprint, there is nothing to do. If not, the version is the next of v1, v2, … A --version that exists with other files is an error.','vault.py:721-730 · datasets.py:126-129'],
+  ['V','B','HEAD dataset, then blobs','As in push: if datasets/<fingerprint>.json exists, every blob exists too. If not, 16 threads ask which blobs are missing.','vault.py:741 · vault.py:518-533'],
+  ['V','C','DatasetPushPlan','The CLI prints unchanged, or the file count and the new blobs. --dry-run stops here.','vault.py:742 · cli.py:752-762'],
+  'execute_dataset_push(): writes, the name last',
+  ['C','V','execute_dataset_push(plan)','Starts the progress bar.','cli.py:763-766 · vault.py:744-747'],
+  ['V','B','PUT blobs, dataset','New blobs first, then datasets/<fingerprint>.json.','vault.py:748 · vault.py:509-516'],
+  ['V','B','create <name>/<version>.json','Written last, with a conditional write (If-None-Match: *). If another push took this version first, this push stops, and you push again.','vault.py:749-751 · store.py:72-91'],
+  ['V','C','DatasetVersion','The CLI prints the version. A build names it as akte:cylinder-kh@v1.','vault.py:752 · cli.py:767-770']
+ ]},
+ 'datasets-pull':{cmd:'akte datasets pull cylinder-kh@v1',
+  sum:'Downloads a stored dataset and checks the SHA-256 of every file it writes. The default folder is the ref with - for @, here cylinder-kh-v1/. The download code is the same as in pull.',
+  steps:[
+  ['C','L','load_settings()','Finds the bucket and the prefix.','cli.py:728'],
+  ['C','V','resolve_dataset(ref)','name@version, a name (its newest version), or a fingerprint or a unique start of one. akte: in front is allowed.','cli.py:729 · vault.py:825-848'],
+  ['V','B','LIST, GET datasets/names/…','The versions of the name, from the local cache when it can. The version gives the fingerprint. A fingerprint ref needs a HEAD request or a LIST of datasets/ instead.','vault.py:828-848 · vault.py:787-806'],
+  ['C','V','dataset_files(fingerprint)','For the file count and the progress bar.','cli.py:730 · vault.py:818-823'],
+  ['V','B','GET datasets/<fingerprint>.json','The path, size and SHA-256 of each file. It stays in the local cache after the first read.','vault.py:820 · vault.py:772-785'],
+  ['C','V','pull_dataset(fingerprint, dest)','A whole fingerprint resolves with one HEAD request, and the file list comes from the cache.','cli.py:731-733 · vault.py:906-912 · vault.py:828-830'],
+  ['V','L','already there?','As in pull: each path must stay inside dest, and a file that already has the right SHA-256 is skipped.','vault.py:689-696'],
+  ['V','B','GET blobs','Each file from blobs/sha256/, by its content hash.','vault.py:697 · store.py:96-100'],
+  ['V','L','verify SHA-256','A mismatch deletes the file and stops the pull.','vault.py:698-700'],
+  ['C','C','print the result','The file count, the ref and the folder.','cli.py:734']
+ ]}
+};
+const ROWS=[];
+for(const k of Object.keys(FLOWS)){let n=0;for(const s of FLOWS[k].steps){if(typeof s==='string')continue;n++;ROWS.push({Command:FLOWS[k].cmd,Step:String(n),From:NAME[s[0]],To:NAME[s[1]],Action:s[2],Detail:s[3],Code:s[4]})}}
+const wrap=$('#seqwrap'),svg=$('#seq'),list=$('#steps');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur='push',act=1;
+const dirOf=s=>s[0]===s[1]?'in '+NAME[s[0]]:NAME[s[0]]+' → '+NAME[s[1]];
+function draw(){
+ const f=FLOWS[cur],W=Math.max(660,wrap.clientWidth),px=64,gap=(W-2*px)/(LANES.length-1);
+ const X=k=>px+gap*LANES.findIndex(l=>l.k===k);
+ const used=new Set();
+ for(const s of f.steps)if(typeof s!=='string'){used.add(s[0]);used.add(s[1]);if(s[0]==='B'||s[1]==='B')used.add('S')}
+ let y=64,rows='',n=0;
+ for(const s of f.steps){
+  if(typeof s==='string'){
+   rows+=`<g class="ph"><line x1="0" x2="${W}" y1="${y+22}" y2="${y+22}"/><text class="lb" x="4" y="${y+15}">${esc(s)}</text></g>`;
+   y+=30;continue;
+  }
+  n++;
+  const a=s[0],b=s[1],l=s[2],x1=X(a),x2=X(b),ay=y+22;
+  let g='';
+  if(a===b){
+   g=`<path class="ar" d="M${x1+10} ${ay-5}h22v10h-14"/><polygon class="ah" points="${x1+10},${ay+5} ${x1+18},${ay+1} ${x1+18},${ay+9}"/><text class="lb" x="${x1+40}" y="${ay+4}">${esc(l)}</text>`;
+  }else{
+   const d=x2>x1?1:-1,tw=l.length*6.9+10,mid=(x1+x2)/2,lx=Math.min(Math.max(mid,tw/2+4),W-tw/2-4),xs=X('S');
+   g=`<line class="ar" x1="${x1}" y1="${ay}" x2="${x2-d*9}" y2="${ay}"/><polygon class="ah" points="${x2},${ay} ${x2-d*10},${ay-5} ${x2-d*10},${ay+5}"/>`;
+   if((a==='B'||b==='B')&&(xs-x1)*(xs-x2)<0)g+=`<circle class="dot" cx="${xs}" cy="${ay}" r="4"/>`;
+   g+=`<text class="lb" x="${lx}" y="${ay-11}" text-anchor="middle">${esc(l)}</text>`;
+  }
+  rows+=`<g class="st${n===act?' on':''}" data-n="${n}">${g}<circle class="nc" cx="${x1}" cy="${ay}" r="9"/><text class="nt" x="${x1}" y="${ay+4}">${n}</text></g>`;
+  y+=34;
+ }
+ const H=y+10,bw=Math.min(gap-10,150);
+ const lanes=LANES.map(l=>{const x=X(l.k);return `<g class="lane${used.has(l.k)?'':' off'}${l.k==='B'?' bk':''}"><line class="life" x1="${x}" x2="${x}" y1="52" y2="${H-4}"/><rect x="${x-bw/2}" y="6" width="${bw}" height="46" rx="5"/><text class="lt" x="${x}" y="26">${esc(l.t)}</text><text class="ls" x="${x}" y="43">${esc(l.s)}</text></g>`}).join('');
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ svg.setAttribute('width',W);
+ svg.setAttribute('height',H);
+ svg.innerHTML=lanes+rows;
+}
+function renderList(){
+ let n=0;
+ list.innerHTML=FLOWS[cur].steps.map(s=>{
+  if(typeof s==='string')return `<li class="ph">${esc(s)}</li>`;
+  n++;
+  return `<li data-n="${n}" tabindex="0"${n===act?' class="on"':''}><span class="num">${n}</span><div><p class="sl">${esc(s[2])}<span class="dir">${esc(dirOf(s))}</span></p>${s[3]?`<p class="sd">${esc(s[3])}</p>`:''}<p class="ref">${esc(s[4])}</p></div></li>`;
+ }).join('');
+}
+function setAct(n){
+ if(n===act)return;
+ act=n;
+ for(const g of svg.querySelectorAll('.st'))g.classList.toggle('on',+g.dataset.n===n);
+ for(const li of list.querySelectorAll('li[data-n]'))li.classList.toggle('on',+li.dataset.n===n);
+}
+function pick(k){
+ if(!FLOWS[k])return;
+ cur=k;act=1;
+ const f=FLOWS[k];
+ for(const b of document.querySelectorAll('.cmds button'))b.setAttribute('aria-pressed',String(b.dataset.k===k));
+ $('#cl').textContent=f.cmd;
+ $('#sum').textContent=f.sum;
+ const count=f.steps.filter(s=>typeof s!=='string').length;
+ svg.setAttribute('aria-label',`Sequence diagram of akte ${$('#b-'+k).textContent}: ${count} numbered calls between cli.py, vault.py, the task rules, store.py, local files and the S3 bucket.`);
+ renderList();
+ draw();
+}
+for(const b of document.querySelectorAll('.cmds button'))b.addEventListener('click',()=>{if(location.hash.slice(1)===b.dataset.k)pick(b.dataset.k);else location.hash=b.dataset.k});
+addEventListener('hashchange',()=>pick(location.hash.slice(1)));
+svg.addEventListener('mouseover',e=>{const g=e.target.closest('.st');if(g)setAct(+g.dataset.n)});
+svg.addEventListener('click',e=>{const g=e.target.closest('.st');if(!g)return;setAct(+g.dataset.n);const li=list.querySelector(`li[data-n="${g.dataset.n}"]`);if(li)li.scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'})});
+list.addEventListener('mouseover',e=>{const li=e.target.closest('li[data-n]');if(li)setAct(+li.dataset.n)});
+list.addEventListener('focusin',e=>{const li=e.target.closest('li[data-n]');if(li)setAct(+li.dataset.n)});
+list.addEventListener('click',e=>{const li=e.target.closest('li[data-n]');if(li)setAct(+li.dataset.n)});
+const ro=new ResizeObserver(()=>draw());
+ro.observe(wrap);
+$('#copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('#py').textContent);b.textContent='Copied'}catch(err){b.textContent='Copy failed'}setTimeout(()=>{b.textContent='Copy'},1600)});
+addEventListener('claude:export',e=>e.detail.setRows('#steps',ROWS));
+const h=location.hash.slice(1);
+pick(FLOWS[h]?h:'push');
+}
+</script>
+</body>
+</html>

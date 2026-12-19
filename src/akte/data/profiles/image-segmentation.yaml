@@ -1,0 +1,131 @@
+id: image-segmentation
+version: 1
+tasks: [image-segmentation]
+title: Image segmentation
+description: >-
+  A class for every pixel (semantic), a mask per object (instance), or both
+  (panoptic). The project picks one with its subtask.
+
+metrics:
+  miou:           {name: "mIoU", goal: max, range: [0, 1], description: "IoU averaged over classes"}
+  iou:            {name: "IoU per class", goal: max, range: [0, 1], per: label}
+  mean_dice:      {name: "Mean Dice", goal: max, range: [0, 1], description: "Dice (F1 of pixels) averaged over classes"}
+  dice:           {name: "Dice per class", goal: max, range: [0, 1], per: label}
+  pixel_accuracy: {name: "Pixel accuracy", goal: max, range: [0, 1], description: "Misleading when classes are imbalanced; never the only metric"}
+  mean_accuracy:  {name: "Mean class accuracy", goal: max, range: [0, 1]}
+  boundary_f1:    {name: "Boundary F1", goal: max, range: [0, 1]}
+  mask_map:       {name: "Mask mAP@[.50:.95]", goal: max, range: [0, 1], description: "COCO-style AP on masks"}
+  mask_map50:     {name: "Mask AP@.50", goal: max, range: [0, 1]}
+  mask_map75:     {name: "Mask AP@.75", goal: max, range: [0, 1]}
+  mask_ap:        {name: "Mask AP per class", goal: max, range: [0, 1], per: label}
+  pq:             {name: "Panoptic quality", goal: max, range: [0, 1]}
+  sq:             {name: "Segmentation quality", goal: max, range: [0, 1]}
+  rq:             {name: "Recognition quality", goal: max, range: [0, 1]}
+  latency_ms:     {name: "Latency (ms)", goal: min, range: [0, null], scope: model, description: "One image, on benchmark_hardware"}
+
+requires:
+  subtask: true   # init must pick semantic-, instance- or panoptic-segmentation
+  by:
+    subtask:
+      semantic-segmentation: [miou, iou]
+      instance-segmentation: [mask_map, mask_map50, mask_ap]
+      panoptic-segmentation: [pq, sq, rq]
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, labels, ignore_index, input, output, evaluation, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    labels: {$ref: "#/$defs/labels"}
+    ignore_index: {type: [integer, "null"], description: "Label value of unlabeled pixels, skipped by loss and metrics (e.g. 255), or null"}
+    input: {$ref: "#/$defs/image_input"}
+    output:
+      type: object
+      required: [resolution, postprocess]
+      properties:
+        resolution: {enum: [input, original, quarter, other], description: "Resolution of the raw output"}
+        postprocess: {type: string, description: "e.g. upsample bilinear, crop padding, argmax"}
+    evaluation:
+      type: object
+      description: Fixed scoring protocol (scores move with these settings)
+      required: [resolution, tiling, tta]
+      properties:
+        resolution: {enum: [original, input]}
+        tiling:
+          description: "null, or {tile: [h, w], stride: [h, w]} for sliding-window inference"
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [tile, stride]
+              properties:
+                tile: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}
+                stride: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}
+        tta: {type: boolean, description: "Test-time augmentation on or off"}
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets: {$ref: "#/$defs/eval_sets"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+
+build:
+  type: object
+  required: [base_model, method, seed, framework, data, training]
+  properties:
+    base_model: {$ref: "#/$defs/base_model"}
+    method: {enum: [from_scratch, finetune]}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    data:
+      type: object
+      required: [train, split_by]
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+        split_by: {type: string, description: "What keeps splits apart: image, scene, video, patient, city, ..."}
+    training:
+      type: object
+      required: [epochs, batch_size, learning_rate, crop_size, augmentation, loss]
+      properties:
+        epochs: {type: integer, minimum: 1}
+        batch_size: {type: integer, minimum: 1}
+        learning_rate: {type: number, exclusiveMinimum: 0}
+        crop_size: {type: array, items: {type: integer, minimum: 1}, minItems: 2, maxItems: 2}
+        augmentation: {type: object}
+        loss: {type: string, description: "e.g. cross_entropy with class weights, dice + ce"}
+
+example:
+  subtask: semantic-segmentation
+  project:
+    version: 1
+    labels: {0: background, 1: road, 2: sidewalk, 3: building, 4: vegetation}
+    ignore_index: 255
+    input:
+      size: [512, 512]
+      resize: letterbox
+      channel_order: RGB
+      pixel_scale: "0-1"
+      normalization: {mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]}
+      layout: NCHW
+    output: {resolution: quarter, postprocess: "upsample bilinear, crop padding, resize to original, argmax"}
+    evaluation: {resolution: original, tiling: null, tta: false}
+    eval_sets:
+      test: {source: s3://my-bucket/datasets/streets, revision: v2, split: test, metrics: [miou, iou, pixel_accuracy]}
+    primary_metric: test.miou
+  build:
+    base_model: {id: nvidia/mit-b2, revision: null}
+    method: finetune
+    seed: 42
+    framework: {name: transformers, version: 4.46.2}
+    data:
+      train: [{source: s3://my-bucket/datasets/streets, revision: v2, split: train, rows: 3000}]
+      split_by: city
+    training:
+      epochs: 80
+      batch_size: 16
+      learning_rate: 0.00006
+      crop_size: [512, 512]
+      augmentation: {random_scale: [0.5, 2.0], hflip: 0.5, color_jitter: 0.2}
+      loss: cross_entropy with inverse-frequency class weights
+  metrics:
+    test:
+      miou: 0.86
+      pixel_accuracy: 0.95
+      iou: {background: 0.93, road: 0.97, sidewalk: 0.62, building: 0.90, vegetation: 0.88}

@@ -1,0 +1,62 @@
+id: generic
+version: 1
+tasks: ["*"]
+title: Generic (no dedicated profile yet)
+description: >-
+  Fallback for tasks without their own profile. The project defines its metric
+  names and directions itself, so builds stay consistent within the project but
+  aren't comparable with other projects. Ask the maintainer for a real profile.
+
+metrics: {}   # comes from the project's metric_definitions
+
+requires:
+  metrics: []
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, metric_definitions, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    metric_definitions:
+      type: object
+      description: "Metric id -> {goal: max or min, range: [low, high]}"
+      minProperties: 1
+      propertyNames: {pattern: "^[a-z0-9_]+$"}
+      additionalProperties:
+        type: object
+        required: [goal]
+        properties:
+          goal: {enum: [max, min]}
+          range: {type: array, items: {type: [number, "null"]}, minItems: 2, maxItems: 2}
+          description: {type: string}
+    eval_sets: {$ref: "#/$defs/eval_sets"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+
+build:
+  type: object
+  required: [base_model, seed, framework]
+  properties:
+    base_model: {$ref: "#/$defs/base_model"}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    data:
+      type: object
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+
+example:
+  project:
+    version: 1
+    metric_definitions:
+      abs_rel: {goal: min, range: [0, null], description: "Mean absolute relative depth error"}
+      delta1: {goal: max, range: [0, 1]}
+    eval_sets:
+      test: {source: s3://my-bucket/datasets/depth-val, revision: v1, metrics: [abs_rel, delta1]}
+    primary_metric: test.abs_rel
+  build:
+    base_model: {id: depth-anything/Depth-Anything-V2-Small-hf, revision: null}
+    seed: 1
+    framework: {name: transformers, version: 4.57.1}
+  metrics:
+    test: {abs_rel: 0.081, delta1: 0.93}

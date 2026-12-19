@@ -1,0 +1,90 @@
+id: image-classification
+version: 1
+tasks: [image-classification]
+title: Image classification
+description: One label per image (multi-class) or several (multi-label).
+
+metrics:
+  accuracy:        {name: "Top-1 accuracy", goal: max, range: [0, 1]}
+  top5_accuracy:   {name: "Top-5 accuracy", goal: max, range: [0, 1]}
+  f1_macro:        {name: "Macro F1", goal: max, range: [0, 1], description: "F1 averaged over classes, so rare classes count"}
+  precision_macro: {name: "Macro precision", goal: max, range: [0, 1]}
+  recall_macro:    {name: "Macro recall", goal: max, range: [0, 1]}
+  precision:       {name: "Precision per class", goal: max, range: [0, 1], per: label}
+  recall:          {name: "Recall per class", goal: max, range: [0, 1], per: label}
+  f1:              {name: "F1 per class", goal: max, range: [0, 1], per: label}
+  map:             {name: "mAP (multi-label)", goal: max, range: [0, 1], description: "Average precision averaged over classes"}
+  auroc:           {name: "AUROC", goal: max, range: [0, 1]}
+  ece:             {name: "Expected calibration error", goal: min, range: [0, 1]}
+  log_loss:        {name: "Log loss", goal: min, range: [0, null]}
+  latency_ms:      {name: "Latency (ms)", goal: min, range: [0, null], scope: model}
+  fps:             {name: "Images per second", goal: max, range: [0, null], scope: model}
+
+requires:
+  by:
+    multi_label:
+      false: [accuracy, f1_macro, recall]
+      true: [map, f1_macro, f1]
+
+project:
+  type: object
+  additionalProperties: false
+  required: [version, labels, multi_label, input, eval_sets, primary_metric]
+  properties:
+    version: {$ref: "#/$defs/version"}
+    labels: {$ref: "#/$defs/labels"}
+    multi_label: {type: boolean, description: "true if an image can have several labels"}
+    input: {$ref: "#/$defs/image_input"}
+    benchmark_hardware: {$ref: "#/$defs/benchmark_hardware"}
+    eval_sets: {$ref: "#/$defs/eval_sets"}
+    primary_metric: {$ref: "#/$defs/primary_metric"}
+
+build:
+  type: object
+  required: [base_model, method, seed, framework, data, training]
+  properties:
+    base_model: {$ref: "#/$defs/base_model"}
+    method: {enum: [from_scratch, finetune, linear_probe]}
+    seed: {$ref: "#/$defs/seed"}
+    framework: {$ref: "#/$defs/framework"}
+    data:
+      type: object
+      required: [train]
+      properties:
+        train: {$ref: "#/$defs/training_data"}
+    training:
+      type: object
+      required: [epochs, batch_size, learning_rate, augmentation]
+      properties:
+        epochs: {type: integer, minimum: 1}
+        batch_size: {type: integer, minimum: 1}
+        learning_rate: {type: number, exclusiveMinimum: 0}
+        augmentation: {type: object}
+
+example:
+  project:
+    version: 1
+    labels: {0: cat, 1: dog, 2: bird}
+    multi_label: false
+    input:
+      size: [224, 224]
+      resize: shorter_side_then_crop
+      channel_order: RGB
+      pixel_scale: "0-1"
+      normalization: {mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]}
+      layout: NCHW
+    eval_sets:
+      test: {source: hf:example/pets, revision: 4c1f2e9, split: test, metrics: [accuracy, f1_macro, recall]}
+    primary_metric: test.accuracy
+  build:
+    base_model: {id: timm/convnext_tiny.fb_in22k, revision: null}
+    method: finetune
+    seed: 7
+    framework: {name: timm, version: 1.0.12}
+    data: {train: [{source: hf:example/pets, revision: 4c1f2e9, split: train, rows: 12000}]}
+    training: {epochs: 30, batch_size: 128, learning_rate: 0.0005, augmentation: {randaugment: "m9", mixup: 0.2}}
+  metrics:
+    test:
+      accuracy: 0.94
+      f1_macro: 0.93
+      recall: {cat: 0.95, dog: 0.94, bird: 0.90}

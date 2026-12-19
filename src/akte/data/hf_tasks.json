@@ -1,0 +1,2059 @@
+{
+  "source": {
+    "package": "@huggingface/tasks",
+    "version": "0.22.67",
+    "license": "MIT",
+    "url": "https://github.com/huggingface/huggingface.js/tree/main/packages/tasks",
+    "note": "Converted by scripts/update_hf_catalog.mjs. Task ids match the Hub's pipeline_tag values."
+  },
+  "modalities": {
+    "multimodal": "Multimodal",
+    "nlp": "Natural Language Processing",
+    "audio": "Audio",
+    "cv": "Computer Vision",
+    "rl": "Reinforcement Learning",
+    "tabular": "Tabular",
+    "other": "Other"
+  },
+  "tasks": {
+    "text-classification": {
+      "name": "Text Classification",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "acceptability-classification",
+          "name": "Acceptability Classification"
+        },
+        {
+          "id": "entity-linking-classification",
+          "name": "Entity Linking Classification"
+        },
+        {
+          "id": "fact-checking",
+          "name": "Fact Checking"
+        },
+        {
+          "id": "intent-classification",
+          "name": "Intent Classification"
+        },
+        {
+          "id": "language-identification",
+          "name": "Language Identification"
+        },
+        {
+          "id": "multi-class-classification",
+          "name": "Multi Class Classification"
+        },
+        {
+          "id": "multi-label-classification",
+          "name": "Multi Label Classification"
+        },
+        {
+          "id": "multi-input-text-classification",
+          "name": "Multi-input Text Classification"
+        },
+        {
+          "id": "natural-language-inference",
+          "name": "Natural Language Inference"
+        },
+        {
+          "id": "semantic-similarity-classification",
+          "name": "Semantic Similarity Classification"
+        },
+        {
+          "id": "sentiment-classification",
+          "name": "Sentiment Classification"
+        },
+        {
+          "id": "topic-classification",
+          "name": "Topic Classification"
+        },
+        {
+          "id": "semantic-similarity-scoring",
+          "name": "Semantic Similarity Scoring"
+        },
+        {
+          "id": "sentiment-scoring",
+          "name": "Sentiment Scoring"
+        },
+        {
+          "id": "sentiment-analysis",
+          "name": "Sentiment Analysis"
+        },
+        {
+          "id": "hate-speech-detection",
+          "name": "Hate Speech Detection"
+        },
+        {
+          "id": "text-scoring",
+          "name": "Text Scoring"
+        }
+      ],
+      "summary": "Text Classification is the task of assigning a label or class to a given text. Some use cases are sentiment analysis, natural language inference, and assessing grammatical correctness.",
+      "metrics": [
+        {
+          "name": "accuracy",
+          "description": ""
+        },
+        {
+          "name": "recall",
+          "description": ""
+        },
+        {
+          "name": "precision",
+          "description": ""
+        },
+        {
+          "name": "f1",
+          "description": "The F1 metric is the harmonic mean of the precision and recall. It can be calculated as: F1 = 2 * (precision * recall) / (precision + recall)"
+        }
+      ],
+      "libraries": [
+        "adapter-transformers",
+        "setfit",
+        "spacy",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "nyu-mll/glue",
+        "stanfordnlp/snli"
+      ],
+      "example_models": [
+        "distilbert/distilbert-base-uncased-finetuned-sst-2-english",
+        "ProsusAI/finbert",
+        "cardiffnlp/twitter-roberta-base-sentiment-latest",
+        "papluca/xlm-roberta-base-language-detection",
+        "meta-llama/Prompt-Guard-86M"
+      ],
+      "spec": {
+        "input": "hf_specs/text-classification/input.json",
+        "output": "hf_specs/text-classification/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "token-classification": {
+      "name": "Token Classification",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "named-entity-recognition",
+          "name": "Named Entity Recognition"
+        },
+        {
+          "id": "part-of-speech",
+          "name": "Part of Speech"
+        },
+        {
+          "id": "parsing",
+          "name": "Parsing"
+        },
+        {
+          "id": "lemmatization",
+          "name": "Lemmatization"
+        },
+        {
+          "id": "word-sense-disambiguation",
+          "name": "Word Sense Disambiguation"
+        },
+        {
+          "id": "coreference-resolution",
+          "name": "Coreference-resolution"
+        }
+      ],
+      "summary": "Token classification is a natural language understanding task in which a label is assigned to some tokens in a text. Some popular token classification subtasks are Named Entity Recognition (NER) and Part-of-Speech (PoS) tagging. NER models could be trained to identify specific entities in a text, such as dates, individuals and places; and PoS tagging would identify, for example, which words in a text are verbs, nouns, and punctuation marks.",
+      "metrics": [
+        {
+          "name": "accuracy",
+          "description": ""
+        },
+        {
+          "name": "recall",
+          "description": ""
+        },
+        {
+          "name": "precision",
+          "description": ""
+        },
+        {
+          "name": "f1",
+          "description": ""
+        }
+      ],
+      "libraries": [
+        "adapter-transformers",
+        "flair",
+        "spacy",
+        "span-marker",
+        "stanza",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "eriktks/conll2003",
+        "unimelb-nlp/wikiann"
+      ],
+      "example_models": [
+        "dslim/bert-base-NER",
+        "FacebookAI/xlm-roberta-large-finetuned-conll03-english",
+        "blaze999/Medical-NER",
+        "flair/ner-english"
+      ],
+      "spec": {
+        "input": "hf_specs/token-classification/input.json",
+        "output": "hf_specs/token-classification/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "table-question-answering": {
+      "name": "Table Question Answering",
+      "modality": "nlp",
+      "subtasks": [],
+      "summary": "Table Question Answering (Table QA) is the answering a question about an information on a given table.",
+      "metrics": [
+        {
+          "name": "Denotation Accuracy",
+          "description": "Checks whether the predicted answer(s) is the same as the ground-truth answer(s)."
+        }
+      ],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "wikitablequestions",
+        "wikisql"
+      ],
+      "example_models": [
+        "microsoft/tapex-base",
+        "google/tapas-base-finetuned-wtq"
+      ],
+      "spec": {
+        "input": "hf_specs/table-question-answering/input.json",
+        "output": "hf_specs/table-question-answering/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "question-answering": {
+      "name": "Question Answering",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "extractive-qa",
+          "name": "Extractive QA"
+        },
+        {
+          "id": "open-domain-qa",
+          "name": "Open Domain QA"
+        },
+        {
+          "id": "closed-domain-qa",
+          "name": "Closed Domain QA"
+        }
+      ],
+      "summary": "Question Answering models can retrieve the answer to a question from a given text, which is useful for searching for an answer in a document. Some question answering models can generate answers without context!",
+      "metrics": [
+        {
+          "name": "exact-match",
+          "description": "Exact Match is a metric based on the strict character match of the predicted answer and the right answer. For answers predicted correctly, the Exact Match will be 1. Even if only one character is different, Exact Match will be 0"
+        },
+        {
+          "name": "f1",
+          "description": " The F1-Score metric is useful if we value both false positives and false negatives equally. The F1-Score is calculated on each word in the predicted sequence against the correct answer"
+        }
+      ],
+      "libraries": [
+        "adapter-transformers",
+        "allennlp",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "squad_v2",
+        "natural_questions"
+      ],
+      "example_models": [
+        "deepset/roberta-base-squad2",
+        "distilbert/distilbert-base-cased-distilled-squad",
+        "google/tapas-base-finetuned-wtq"
+      ],
+      "spec": {
+        "input": "hf_specs/question-answering/input.json",
+        "output": "hf_specs/question-answering/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "zero-shot-classification": {
+      "name": "Zero-Shot Classification",
+      "modality": "nlp",
+      "subtasks": [],
+      "summary": "Zero-shot text classification is a task in natural language processing where a model is trained on a set of labeled examples but is then able to classify new examples from previously unseen classes.",
+      "metrics": [],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "nyu-mll/glue",
+        "nyu-mll/multi_nli",
+        "fever/fever"
+      ],
+      "example_models": [
+        "facebook/bart-large-mnli",
+        "MoritzLaurer/ModernBERT-large-zeroshot-v2.0",
+        "knowledgator/gliclass-modern-base-v2.0-init"
+      ],
+      "spec": {
+        "input": "hf_specs/zero-shot-classification/input.json",
+        "output": "hf_specs/zero-shot-classification/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "translation": {
+      "name": "Translation",
+      "modality": "nlp",
+      "subtasks": [],
+      "summary": "Translation is the task of converting text from one language to another.",
+      "metrics": [
+        {
+          "name": "bleu",
+          "description": "BLEU score is calculated by counting the number of shared single or subsequent tokens between the generated sequence and the reference. Subsequent n tokens are called “n-grams”. Unigram refers to a single token while bi-gram refers to token pairs and n-grams refer to n subsequent tokens. The score ranges from 0 to 1, where 1 means the translation perfectly matched and 0 did not match at all"
+        },
+        {
+          "name": "sacrebleu",
+          "description": ""
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "Helsinki-NLP/opus_books",
+        "google/code_x_glue_cc_code_to_code_trans"
+      ],
+      "example_models": [
+        "facebook/nllb-200-1.3B",
+        "google-t5/t5-base"
+      ],
+      "spec": {
+        "input": "hf_specs/translation/input.json",
+        "output": "hf_specs/translation/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "summarization": {
+      "name": "Summarization",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "news-articles-summarization",
+          "name": "News Articles Summarization"
+        },
+        {
+          "id": "news-articles-headline-generation",
+          "name": "News Articles Headline Generation"
+        }
+      ],
+      "summary": "Summarization is the task of producing a shorter version of a document while preserving its important information. Some models can extract text from the original input, while other models can generate entirely new text.",
+      "metrics": [
+        {
+          "name": "rouge",
+          "description": "The generated sequence is compared against its summary, and the overlap of tokens are counted. ROUGE-N refers to overlap of N subsequent tokens, ROUGE-1 refers to overlap of single tokens and ROUGE-2 is the overlap of two subsequent tokens."
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "mlsum",
+        "samsum"
+      ],
+      "example_models": [
+        "facebook/bart-large-cnn",
+        "Falconsai/medical_summarization"
+      ],
+      "spec": {
+        "input": "hf_specs/summarization/input.json",
+        "output": "hf_specs/summarization/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "feature-extraction": {
+      "name": "Feature Extraction",
+      "modality": "nlp",
+      "subtasks": [],
+      "summary": "Feature extraction is the task of extracting features learnt in a model.",
+      "metrics": [],
+      "libraries": [
+        "sentence-transformers",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "wikipedia"
+      ],
+      "example_models": [
+        "thenlper/gte-large",
+        "Alibaba-NLP/gte-Qwen1.5-7B-instruct"
+      ],
+      "spec": {
+        "input": "hf_specs/feature-extraction/input.json",
+        "output": "hf_specs/feature-extraction/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "text-generation": {
+      "name": "Text Generation",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "dialogue-modeling",
+          "name": "Dialogue Modeling"
+        },
+        {
+          "id": "dialogue-generation",
+          "name": "Dialogue Generation"
+        },
+        {
+          "id": "conversational",
+          "name": "Conversational"
+        },
+        {
+          "id": "language-modeling",
+          "name": "Language Modeling"
+        },
+        {
+          "id": "text-simplification",
+          "name": "Text simplification"
+        },
+        {
+          "id": "explanation-generation",
+          "name": "Explanation Generation"
+        },
+        {
+          "id": "abstractive-qa",
+          "name": "Abstractive QA"
+        },
+        {
+          "id": "open-domain-abstractive-qa",
+          "name": "Open Domain Abstractive QA"
+        },
+        {
+          "id": "closed-domain-qa",
+          "name": "Closed Domain QA"
+        },
+        {
+          "id": "open-book-qa",
+          "name": "Open Book QA"
+        },
+        {
+          "id": "closed-book-qa",
+          "name": "Closed Book QA"
+        },
+        {
+          "id": "text2text-generation",
+          "name": "Text2Text Generation"
+        }
+      ],
+      "summary": "Generating text is the task of generating new text given another text. These models can, for example, fill in incomplete text or paraphrase.",
+      "metrics": [
+        {
+          "name": "Cross Entropy",
+          "description": "Cross Entropy is a metric that calculates the difference between two probability distributions. Each probability distribution is the distribution of predicted words"
+        },
+        {
+          "name": "Perplexity",
+          "description": "The Perplexity metric is the exponential of the cross-entropy loss. It evaluates the probabilities assigned to the next word by the model. Lower perplexity indicates better performance"
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "CohereForAI/Global-MMLU",
+        "HuggingFaceFW/fineweb-2",
+        "HuggingFaceH4/ultrachat_200k",
+        "open-r1/OpenThoughts-114k-math",
+        "allenai/tulu-3-sft-mixture",
+        "HuggingFaceTB/smoltalk",
+        "HuggingFaceTB/finemath"
+      ],
+      "example_models": [
+        "google/gemma-2-2b-it",
+        "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+        "openai/gpt-oss-120b",
+        "zai-org/GLM-4.5",
+        "Qwen/Qwen3-4B-Thinking-2507",
+        "Qwen/Qwen2.5-7B-Instruct-1M",
+        "Qwen/Qwen2.5-Coder-32B-Instruct",
+        "deepseek-ai/DeepSeek-R1"
+      ],
+      "spec": {
+        "input": "hf_specs/text-generation/input.json",
+        "output": "hf_specs/text-generation/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "fill-mask": {
+      "name": "Fill-Mask",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "slot-filling",
+          "name": "Slot Filling"
+        },
+        {
+          "id": "masked-language-modeling",
+          "name": "Masked Language Modeling"
+        }
+      ],
+      "summary": "Masked language modeling is the task of masking some of the words in a sentence and predicting which words should replace those masks. These models are useful when we want to get a statistical understanding of the language in which the model is trained in.",
+      "metrics": [
+        {
+          "name": "cross_entropy",
+          "description": "Cross Entropy is a metric that calculates the difference between two probability distributions. Each probability distribution is the distribution of predicted words"
+        },
+        {
+          "name": "perplexity",
+          "description": "Perplexity is the exponential of the cross-entropy loss. It evaluates the probabilities assigned to the next word by the model. Lower perplexity indicates better performance"
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "wikipedia",
+        "c4"
+      ],
+      "example_models": [
+        "answerdotai/ModernBERT-large",
+        "FacebookAI/xlm-roberta-base"
+      ],
+      "spec": {
+        "input": "hf_specs/fill-mask/input.json",
+        "output": "hf_specs/fill-mask/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "sentence-similarity": {
+      "name": "Sentence Similarity",
+      "modality": "nlp",
+      "subtasks": [],
+      "summary": "Sentence Similarity is the task of determining how similar two texts are. Sentence similarity models convert input texts into vectors (embeddings) that capture semantic information and calculate how close (similar) they are between them. This task is particularly useful for information retrieval and clustering/grouping.",
+      "metrics": [
+        {
+          "name": "Mean Reciprocal Rank",
+          "description": "Reciprocal Rank is a measure used to rank the relevancy of documents given a set of documents. Reciprocal Rank is the reciprocal of the rank of the document retrieved, meaning, if the rank is 3, the Reciprocal Rank is 0.33. If the rank is 1, the Reciprocal Rank is 1"
+        },
+        {
+          "name": "Cosine Similarity",
+          "description": "The similarity of the embeddings is evaluated mainly on cosine similarity. It is calculated as the cosine of the angle between two vectors. It is particularly useful when your texts are not the same length"
+        }
+      ],
+      "libraries": [
+        "sentence-transformers",
+        "spacy",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "microsoft/ms_marco"
+      ],
+      "example_models": [
+        "sentence-transformers/all-mpnet-base-v2",
+        "BAAI/bge-m3",
+        "HIT-TMG/KaLM-embedding-multilingual-mini-instruct-v1.5"
+      ],
+      "spec": {
+        "input": "hf_specs/sentence-similarity/input.json",
+        "output": "hf_specs/sentence-similarity/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "text-to-speech": {
+      "name": "Text-to-Speech",
+      "modality": "audio",
+      "subtasks": [],
+      "summary": "Text-to-Speech (TTS) is the task of generating natural sounding speech given text input. TTS models can be extended to have a single model that generates speech for multiple speakers and multiple languages.",
+      "metrics": [
+        {
+          "name": "mel cepstral distortion",
+          "description": "The Mel Cepstral Distortion (MCD) metric is used to calculate the quality of generated speech."
+        }
+      ],
+      "libraries": [
+        "espnet",
+        "tensorflowtts",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "parler-tts/mls_eng_10k",
+        "mythicinfinity/libritts_r",
+        "facebook/multilingual_librispeech"
+      ],
+      "example_models": [
+        "KittenML/kitten-tts-nano-0.1",
+        "ResembleAI/chatterbox",
+        "fishaudio/fish-speech-1.5",
+        "nari-labs/Dia-1.6B-0626"
+      ],
+      "spec": {
+        "input": "hf_specs/text-to-speech/input.json",
+        "output": "hf_specs/text-to-speech/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "text-to-audio": {
+      "name": "Text-to-Audio",
+      "modality": "audio",
+      "subtasks": [],
+      "summary": "",
+      "metrics": [],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": {
+        "input": "hf_specs/text-to-audio/input.json",
+        "output": "hf_specs/text-to-audio/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": false
+    },
+    "automatic-speech-recognition": {
+      "name": "Automatic Speech Recognition",
+      "modality": "audio",
+      "subtasks": [],
+      "summary": "Automatic Speech Recognition (ASR), also known as Speech to Text (STT), is the task of transcribing a given audio to text. It has many applications, such as voice user interfaces.",
+      "metrics": [
+        {
+          "name": "wer",
+          "description": ""
+        },
+        {
+          "name": "cer",
+          "description": ""
+        }
+      ],
+      "libraries": [
+        "espnet",
+        "nemo",
+        "speechbrain",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "mozilla-foundation/common_voice_17_0",
+        "amphion/Emilia-Dataset",
+        "parler-tts/mls_eng",
+        "espnet/yodas"
+      ],
+      "example_models": [
+        "openai/whisper-large-v3",
+        "facebook/w2v-bert-2.0",
+        "facebook/seamless-m4t-v2-large",
+        "nvidia/canary-1b",
+        "pyannote/speaker-diarization-3.1"
+      ],
+      "spec": {
+        "input": "hf_specs/automatic-speech-recognition/input.json",
+        "output": "hf_specs/automatic-speech-recognition/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "audio-to-audio": {
+      "name": "Audio-to-Audio",
+      "modality": "audio",
+      "subtasks": [],
+      "summary": "Audio-to-Audio is a family of tasks in which the input is an audio and the output is one or multiple generated audios. Some example tasks are speech enhancement and source separation.",
+      "metrics": [
+        {
+          "name": "snri",
+          "description": "The Signal-to-Noise ratio is the relationship between the target signal level and the background noise level. It is calculated as the logarithm of the target signal divided by the background noise, in decibels."
+        },
+        {
+          "name": "sdri",
+          "description": "The Signal-to-Distortion ratio is the relationship between the target signal and the sum of noise, interference, and artifact errors"
+        }
+      ],
+      "libraries": [
+        "asteroid",
+        "fairseq",
+        "speechbrain"
+      ],
+      "example_datasets": [
+        "Matthijs/cmu-arctic-xvectors"
+      ],
+      "example_models": [
+        "ResembleAI/resemble-enhance",
+        "microsoft/speecht5_vc"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "audio-classification": {
+      "name": "Audio Classification",
+      "modality": "audio",
+      "subtasks": [
+        {
+          "id": "keyword-spotting",
+          "name": "Keyword Spotting"
+        },
+        {
+          "id": "speaker-identification",
+          "name": "Speaker Identification"
+        },
+        {
+          "id": "audio-intent-classification",
+          "name": "Audio Intent Classification"
+        },
+        {
+          "id": "audio-emotion-recognition",
+          "name": "Audio Emotion Recognition"
+        },
+        {
+          "id": "audio-language-identification",
+          "name": "Audio Language Identification"
+        }
+      ],
+      "summary": "Audio classification is the task of assigning a label or class to a given audio. It can be used for recognizing which command a user is giving or the emotion of a statement, as well as identifying a speaker.",
+      "metrics": [
+        {
+          "name": "accuracy",
+          "description": ""
+        },
+        {
+          "name": "recall",
+          "description": ""
+        },
+        {
+          "name": "precision",
+          "description": ""
+        },
+        {
+          "name": "f1",
+          "description": ""
+        }
+      ],
+      "libraries": [
+        "speechbrain",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "s3prl/superb",
+        "agkphysics/AudioSet"
+      ],
+      "example_models": [
+        "speechbrain/google_speech_command_xvector",
+        "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition",
+        "facebook/mms-lid-126"
+      ],
+      "spec": {
+        "input": "hf_specs/audio-classification/input.json",
+        "output": "hf_specs/audio-classification/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "audio-text-to-text": {
+      "name": "Audio-Text-to-Text",
+      "modality": "multimodal",
+      "subtasks": [],
+      "summary": "Audio-text-to-text models take both an audio clip and a text prompt as input, and generate natural language text as output. These models can answer questions about spoken content, summarize meetings, analyze music, or interpret speech beyond simple transcription. They are useful for applications that combine speech understanding with reasoning or conversation.",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "nvidia/AF-Think",
+        "tsinghua-ee/QualiSpeech"
+      ],
+      "example_models": [
+        "fixie-ai/ultravox-v0_5-llama-3_2-1b",
+        "Qwen/Qwen2-Audio-7B-Instruct",
+        "mistralai/Voxtral-Small-24B-2507",
+        "nvidia/audio-flamingo-3"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "voice-activity-detection": {
+      "name": "Voice Activity Detection",
+      "modality": "audio",
+      "subtasks": [],
+      "summary": "",
+      "metrics": [],
+      "libraries": [],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": false
+    },
+    "depth-estimation": {
+      "name": "Depth Estimation",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Depth estimation is the task of predicting depth of the objects present in an image.",
+      "metrics": [],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "sayakpaul/nyu_depth_v2",
+        "depth-anything/DA-2K"
+      ],
+      "example_models": [
+        "depth-anything/Depth-Anything-V2-Large",
+        "jingheya/lotus-depth-g-v1-0",
+        "tencent/DepthCrafter",
+        "apple/DepthPro-hf"
+      ],
+      "spec": {
+        "input": "hf_specs/depth-estimation/input.json",
+        "output": "hf_specs/depth-estimation/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-classification": {
+      "name": "Image Classification",
+      "modality": "cv",
+      "subtasks": [
+        {
+          "id": "multi-label-image-classification",
+          "name": "Multi Label Image Classification"
+        },
+        {
+          "id": "multi-class-image-classification",
+          "name": "Multi Class Image Classification"
+        }
+      ],
+      "summary": "Image classification is the task of assigning a label or class to an entire image. Images are expected to have only one class for each image. Image classification models take an image as input and return a prediction about which class the image belongs to.",
+      "metrics": [
+        {
+          "name": "accuracy",
+          "description": ""
+        },
+        {
+          "name": "recall",
+          "description": ""
+        },
+        {
+          "name": "precision",
+          "description": ""
+        },
+        {
+          "name": "f1",
+          "description": ""
+        }
+      ],
+      "libraries": [
+        "keras",
+        "timm",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "cifar100",
+        "fashion_mnist"
+      ],
+      "example_models": [
+        "google/vit-base-patch16-224",
+        "facebook/deit-base-distilled-patch16-224",
+        "facebook/convnext-large-224"
+      ],
+      "spec": {
+        "input": "hf_specs/image-classification/input.json",
+        "output": "hf_specs/image-classification/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "object-detection": {
+      "name": "Object Detection",
+      "modality": "cv",
+      "subtasks": [
+        {
+          "id": "face-detection",
+          "name": "Face Detection"
+        },
+        {
+          "id": "vehicle-detection",
+          "name": "Vehicle Detection"
+        }
+      ],
+      "summary": "Object Detection models allow users to identify objects of certain defined classes. Object detection models receive an image as input and output the images with bounding boxes and labels on detected objects.",
+      "metrics": [
+        {
+          "name": "Average Precision",
+          "description": "The Average Precision (AP) metric is the Area Under the PR Curve (AUC-PR). It is calculated for each class separately"
+        },
+        {
+          "name": "Mean Average Precision",
+          "description": "The Mean Average Precision (mAP) metric is the overall average of the AP values"
+        },
+        {
+          "name": "APα",
+          "description": "The APα metric is the Average Precision at the IoU threshold of a α value, for example, AP50 and AP75"
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js",
+        "ultralytics"
+      ],
+      "example_datasets": [
+        "merve/coco2017",
+        "merve/pascal-voc"
+      ],
+      "example_models": [
+        "facebook/detr-resnet-50",
+        "IDEA-Research/dab-detr-resnet-50",
+        "PekingU/rtdetr_v2_r50vd",
+        "StephanST/WALDO30"
+      ],
+      "spec": {
+        "input": "hf_specs/object-detection/input.json",
+        "output": "hf_specs/object-detection/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-segmentation": {
+      "name": "Image Segmentation",
+      "modality": "cv",
+      "subtasks": [
+        {
+          "id": "instance-segmentation",
+          "name": "Instance Segmentation"
+        },
+        {
+          "id": "semantic-segmentation",
+          "name": "Semantic Segmentation"
+        },
+        {
+          "id": "panoptic-segmentation",
+          "name": "Panoptic Segmentation"
+        }
+      ],
+      "summary": "Image Segmentation divides an image into segments where each pixel in the image is mapped to an object. This task has multiple variants such as instance segmentation, panoptic segmentation and semantic segmentation.",
+      "metrics": [
+        {
+          "name": "Average Precision",
+          "description": "Average Precision (AP) is the Area Under the PR Curve (AUC-PR). It is calculated for each semantic class separately"
+        },
+        {
+          "name": "Mean Average Precision",
+          "description": "Mean Average Precision (mAP) is the overall average of the AP values"
+        },
+        {
+          "name": "Mean Intersection over Union",
+          "description": "Intersection over Union (IoU) is the overlap of segmentation masks. Mean IoU is the average of the IoU of all semantic classes"
+        },
+        {
+          "name": "APα",
+          "description": "APα is the Average Precision at the IoU threshold of a α value, for example, AP50 and AP75"
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "scene_parse_150"
+      ],
+      "example_models": [
+        "tue-mps/coco_panoptic_eomt_large_640",
+        "briaai/RMBG-1.4",
+        "ZhengPeng7/BiRefNet",
+        "facebook/sapiens-seg-1b",
+        "facebook/mask2former-swin-large-coco-panoptic"
+      ],
+      "spec": {
+        "input": "hf_specs/image-segmentation/input.json",
+        "output": "hf_specs/image-segmentation/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "text-to-image": {
+      "name": "Text-to-Image",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Text-to-image is the task of generating images from input text. These pipelines can also be used to modify and edit images based on text prompts.",
+      "metrics": [
+        {
+          "name": "IS",
+          "description": "The Inception Score (IS) measure assesses diversity and meaningfulness. It uses a generated image sample to predict its label. A higher score signifies more diverse and meaningful images."
+        },
+        {
+          "name": "FID",
+          "description": "The Fréchet Inception Distance (FID) calculates the distance between distributions between synthetic and real samples. A lower FID score indicates better similarity between the distributions of real and generated images."
+        },
+        {
+          "name": "R-Precision",
+          "description": "R-precision assesses how the generated image aligns with the provided text description. It uses the generated images as queries to retrieve relevant text descriptions. The top 'r' relevant descriptions are selected and used to calculate R-precision as r/R, where 'R' is the number of ground truth descriptions associated with the generated images. A higher R-precision value indicates a better model."
+        }
+      ],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [
+        "red_caps",
+        "conceptual_captions",
+        "Spawning/PD12M"
+      ],
+      "example_models": [
+        "black-forest-labs/FLUX.1-Krea-dev",
+        "Qwen/Qwen-Image",
+        "ByteDance/SDXL-Lightning",
+        "ByteDance/Hyper-SD"
+      ],
+      "spec": {
+        "input": "hf_specs/text-to-image/input.json",
+        "output": "hf_specs/text-to-image/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-to-text": {
+      "name": "Image-to-Text",
+      "modality": "cv",
+      "subtasks": [
+        {
+          "id": "image-captioning",
+          "name": "Image Captioning"
+        }
+      ],
+      "summary": "Image to text models output a text from a given image. Image captioning or optical character recognition can be considered as the most common applications of image to text.",
+      "metrics": [],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "red_caps",
+        "datasets/conceptual_captions"
+      ],
+      "example_models": [
+        "allenai/olmOCR-7B-0725",
+        "fancyfeast/llama-joycaption-beta-one-hf-llava"
+      ],
+      "spec": {
+        "input": "hf_specs/image-to-text/input.json",
+        "output": "hf_specs/image-to-text/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-to-image": {
+      "name": "Image-to-Image",
+      "modality": "cv",
+      "subtasks": [
+        {
+          "id": "image-inpainting",
+          "name": "Image Inpainting"
+        },
+        {
+          "id": "image-colorization",
+          "name": "Image Colorization"
+        },
+        {
+          "id": "super-resolution",
+          "name": "Super Resolution"
+        }
+      ],
+      "summary": "Image-to-image is the task of transforming an input image through a variety of possible manipulations and enhancements, such as super-resolution, image inpainting, colorization, and more.",
+      "metrics": [
+        {
+          "name": "PSNR",
+          "description": "Peak Signal to Noise Ratio (PSNR) is an approximation of the human perception, considering the ratio of the absolute intensity with respect to the variations. Measured in dB, a high value indicates a high fidelity."
+        },
+        {
+          "name": "SSIM",
+          "description": "Structural Similarity Index (SSIM) is a perceptual metric which compares the luminance, contrast and structure of two images. The values of SSIM range between -1 and 1, and higher values indicate closer resemblance to the original image."
+        },
+        {
+          "name": "IS",
+          "description": "Inception Score (IS) is an analysis of the labels predicted by an image classification model when presented with a sample of the generated images."
+        }
+      ],
+      "libraries": [
+        "diffusers",
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "VIDIT",
+        "huggan/CelebA-faces",
+        "Spawning/PD12M"
+      ],
+      "example_models": [
+        "fal/AuraSR-v2",
+        "black-forest-labs/FLUX.1-Kontext-dev",
+        "yisol/IDM-VTON",
+        "kontext-community/relighting-kontext-dev-lora-v3",
+        "black-forest-labs/FLUX.1-Fill-dev",
+        "black-forest-labs/FLUX.1-Depth-dev-lora"
+      ],
+      "spec": {
+        "input": "hf_specs/image-to-image/input.json",
+        "output": "hf_specs/image-to-image/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-to-video": {
+      "name": "Image-to-Video",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Image-to-video models take a still image as input and generate a video. These models can be guided by text prompts to influence the content and style of the output video.",
+      "metrics": [
+        {
+          "name": "fvd",
+          "description": "Fréchet Video Distance (FVD) measures the perceptual similarity between the distributions of generated videos and a set of real videos, assessing overall visual quality and temporal coherence of the video generated from an input image."
+        },
+        {
+          "name": "clip_score",
+          "description": "CLIP Score measures the semantic similarity between a textual prompt (if provided alongside the input image) and the generated video frames. It evaluates how well the video's generated content and motion align with the textual description, conditioned on the initial image."
+        },
+        {
+          "name": "lpips",
+          "description": "First Frame Fidelity, often measured using LPIPS (Learned Perceptual Image Patch Similarity), PSNR, or SSIM, quantifies how closely the first frame of the generated video matches the input conditioning image."
+        },
+        {
+          "name": "identity_preservation",
+          "description": "Identity Preservation Score measures the consistency of identity (e.g., a person's face or a specific object's characteristics) between the input image and throughout the generated video frames, often calculated using features from specialized models like face recognition (e.g., ArcFace) or re-identification models."
+        },
+        {
+          "name": "motion_score",
+          "description": "Motion Score evaluates the quality, realism, and temporal consistency of motion in the video generated from a static image. This can be based on optical flow analysis (e.g., smoothness, magnitude), consistency of object trajectories, or specific motion plausibility assessments."
+        }
+      ],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [
+        "ali-vilab/VACE-Benchmark",
+        "Rapidata/sora-video-generation-style-likert-scoring",
+        "BestWishYsh/ChronoMagic"
+      ],
+      "example_models": [
+        "Lightricks/LTX-Video-0.9.7-dev",
+        "Wan-AI/Wan2.1-VACE-14B",
+        "lllyasviel/FramePack_F1_I2V_HY_20250503",
+        "Lightricks/LTX-Video-0.9.7-distilled",
+        "Skywork/SkyReels-V2-I2V-14B-720P",
+        "tencent/HunyuanVideo-I2V",
+        "Wan-AI/Wan2.1-I2V-14B-720P",
+        "Wan-AI/Wan2.1-I2V-14B-720P-Diffusers"
+      ],
+      "spec": {
+        "input": "hf_specs/image-to-video/input.json",
+        "output": "hf_specs/image-to-video/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "unconditional-image-generation": {
+      "name": "Unconditional Image Generation",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Unconditional image generation is the task of generating images with no condition in any context (like a prompt text or another image). Once trained, the model will create images that resemble its training data distribution.",
+      "metrics": [
+        {
+          "name": "Inception score (IS)",
+          "description": "The inception score (IS) evaluates the quality of generated images. It measures the diversity of the generated images (the model predictions are evenly distributed across all possible labels) and their 'distinction' or 'sharpness' (the model confidently predicts a single label for each image)."
+        },
+        {
+          "name": "Frećhet Inception Distance (FID)",
+          "description": "The Fréchet Inception Distance (FID) evaluates the quality of images created by a generative model by calculating the distance between feature vectors for real and generated images."
+        }
+      ],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [
+        "cifar100",
+        "CelebA"
+      ],
+      "example_models": [
+        "google/ddpm-cifar10-32",
+        "google/ddpm-celebahq-256"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "video-classification": {
+      "name": "Video Classification",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Video classification is the task of assigning a label or class to an entire video. Videos are expected to have only one class for each video. Video classification models take a video as input and return a prediction about which class the video belongs to.",
+      "metrics": [
+        {
+          "name": "accuracy",
+          "description": ""
+        },
+        {
+          "name": "recall",
+          "description": ""
+        },
+        {
+          "name": "precision",
+          "description": ""
+        },
+        {
+          "name": "f1",
+          "description": ""
+        }
+      ],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "kinetics400"
+      ],
+      "example_models": [
+        "google/vivit-b-16x2-kinetics400",
+        "microsoft/xclip-base-patch32"
+      ],
+      "spec": {
+        "input": "hf_specs/video-classification/input.json",
+        "output": "hf_specs/video-classification/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "reinforcement-learning": {
+      "name": "Reinforcement Learning",
+      "modality": "rl",
+      "subtasks": [],
+      "summary": "Reinforcement learning is the computational approach of learning from action by interacting with an environment through trial and error and receiving rewards (negative or positive) as feedback",
+      "metrics": [
+        {
+          "name": "Discounted Total Reward",
+          "description": "Accumulated reward across all time steps discounted by a factor that ranges between 0 and 1 and determines how much the agent optimizes for future relative to immediate rewards. Measures how good is the policy ultimately found by a given algorithm considering uncertainty over the future."
+        },
+        {
+          "name": "Mean Reward",
+          "description": "Average return obtained after running the policy for a certain number of evaluation episodes. As opposed to total reward, mean reward considers how much reward a given algorithm receives while learning."
+        },
+        {
+          "name": "Level of Performance After Some Time",
+          "description": "Measures how good a given algorithm is after a predefined time. Some algorithms may be guaranteed to converge to optimal behavior across many time steps. However, an agent that reaches an acceptable level of optimality after a given time horizon may be preferable to one that ultimately reaches optimality but takes a long time."
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "stable-baselines3",
+        "ml-agents",
+        "sample-factory"
+      ],
+      "example_datasets": [
+        "edbeeching/decision_transformer_gym_replay"
+      ],
+      "example_models": [
+        "edbeeching/decision-transformer-gym-hopper-expert",
+        "HumanCompatibleAI/ppo-seals-CartPole-v0"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "robotics": {
+      "name": "Robotics",
+      "modality": "rl",
+      "subtasks": [
+        {
+          "id": "grasping",
+          "name": "Grasping"
+        },
+        {
+          "id": "task-planning",
+          "name": "Task Planning"
+        }
+      ],
+      "summary": "",
+      "metrics": [],
+      "libraries": [],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": false
+    },
+    "tabular-classification": {
+      "name": "Tabular Classification",
+      "modality": "tabular",
+      "subtasks": [
+        {
+          "id": "tabular-multi-class-classification",
+          "name": "Tabular Multi Class Classification"
+        },
+        {
+          "id": "tabular-multi-label-classification",
+          "name": "Tabular Multi Label Classification"
+        }
+      ],
+      "summary": "Tabular classification is the task of classifying a target category (a group) based on set of attributes.",
+      "metrics": [
+        {
+          "name": "accuracy",
+          "description": ""
+        },
+        {
+          "name": "recall",
+          "description": ""
+        },
+        {
+          "name": "precision",
+          "description": ""
+        },
+        {
+          "name": "f1",
+          "description": ""
+        }
+      ],
+      "libraries": [
+        "sklearn"
+      ],
+      "example_datasets": [
+        "inria-soda/tabular-benchmark"
+      ],
+      "example_models": [
+        "scikit-learn/cancer-prediction-trees"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "tabular-regression": {
+      "name": "Tabular Regression",
+      "modality": "tabular",
+      "subtasks": [
+        {
+          "id": "tabular-single-column-regression",
+          "name": "Tabular Single Column Regression"
+        }
+      ],
+      "summary": "Tabular regression is the task of predicting a numerical value given a set of attributes.",
+      "metrics": [
+        {
+          "name": "mse",
+          "description": ""
+        },
+        {
+          "name": "r-squared",
+          "description": "Coefficient of determination (or R-squared) is a measure of how well the model fits the data. Higher R-squared is considered a better fit."
+        }
+      ],
+      "libraries": [
+        "sklearn"
+      ],
+      "example_datasets": [
+        "inria-soda/tabular-benchmark"
+      ],
+      "example_models": [
+        "scikit-learn/Fish-Weight"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "tabular-to-text": {
+      "name": "Tabular to Text",
+      "modality": "tabular",
+      "subtasks": [
+        {
+          "id": "rdf-to-text",
+          "name": "RDF to text"
+        }
+      ],
+      "summary": "",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": true,
+      "has_task_page": false
+    },
+    "table-to-text": {
+      "name": "Table to Text",
+      "modality": "nlp",
+      "subtasks": [],
+      "summary": "",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": true,
+      "has_task_page": false
+    },
+    "multiple-choice": {
+      "name": "Multiple Choice",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "multiple-choice-qa",
+          "name": "Multiple Choice QA"
+        },
+        {
+          "id": "multiple-choice-coreference-resolution",
+          "name": "Multiple Choice Coreference Resolution"
+        }
+      ],
+      "summary": "",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": true,
+      "has_task_page": false
+    },
+    "text-ranking": {
+      "name": "Text Ranking",
+      "modality": "nlp",
+      "subtasks": [],
+      "summary": "Text Ranking is the task of ranking a set of texts based on their relevance to a query. Text ranking models are trained on large datasets of queries and relevant documents to learn how to rank documents based on their relevance to the query. This task is particularly useful for search engines and information retrieval systems.",
+      "metrics": [
+        {
+          "name": "Normalized Discounted Cumulative Gain",
+          "description": "Discounted Cumulative Gain (DCG) measures the gain, or usefulness, of search results discounted by their position. The normalization is done by dividing the DCG by the ideal DCG, which is the DCG of the perfect ranking."
+        },
+        {
+          "name": "Mean Reciprocal Rank",
+          "description": "Reciprocal Rank is a measure used to rank the relevancy of documents given a set of documents. Reciprocal Rank is the reciprocal of the rank of the document retrieved, meaning, if the rank is 3, the Reciprocal Rank is 0.33. If the rank is 1, the Reciprocal Rank is 1"
+        },
+        {
+          "name": "Mean Average Precision",
+          "description": "Mean Average Precision (mAP) is the overall average of the Average Precision (AP) values, where AP is the Area Under the PR Curve (AUC-PR)"
+        }
+      ],
+      "libraries": [
+        "sentence-transformers",
+        "transformers"
+      ],
+      "example_datasets": [
+        "microsoft/ms_marco"
+      ],
+      "example_models": [
+        "cross-encoder/ms-marco-MiniLM-L6-v2",
+        "Alibaba-NLP/gte-multilingual-reranker-base",
+        "Alibaba-NLP/gte-reranker-modernbert-base"
+      ],
+      "spec": {
+        "input": "hf_specs/text-ranking/input.json",
+        "output": "hf_specs/text-ranking/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "text-retrieval": {
+      "name": "Text Retrieval",
+      "modality": "nlp",
+      "subtasks": [
+        {
+          "id": "document-retrieval",
+          "name": "Document Retrieval"
+        },
+        {
+          "id": "utterance-retrieval",
+          "name": "Utterance Retrieval"
+        },
+        {
+          "id": "entity-linking-retrieval",
+          "name": "Entity Linking Retrieval"
+        },
+        {
+          "id": "fact-checking-retrieval",
+          "name": "Fact Checking Retrieval"
+        }
+      ],
+      "summary": "",
+      "metrics": [],
+      "libraries": [],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": true,
+      "has_task_page": false
+    },
+    "time-series-forecasting": {
+      "name": "Time Series Forecasting",
+      "modality": "tabular",
+      "subtasks": [
+        {
+          "id": "univariate-time-series-forecasting",
+          "name": "Univariate Time Series Forecasting"
+        },
+        {
+          "id": "multivariate-time-series-forecasting",
+          "name": "Multivariate Time Series Forecasting"
+        }
+      ],
+      "summary": "",
+      "metrics": [],
+      "libraries": [],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": false
+    },
+    "text-to-video": {
+      "name": "Text-to-Video",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Text-to-video models can be used in any application that requires generating consistent sequence of images from text. ",
+      "metrics": [
+        {
+          "name": "is",
+          "description": "Inception Score uses an image classification model that predicts class labels and evaluates how distinct and diverse the images are. A higher score indicates better video generation."
+        },
+        {
+          "name": "fid",
+          "description": "Frechet Inception Distance uses an image classification model to obtain image embeddings. The metric compares mean and standard deviation of the embeddings of real and generated images. A smaller score indicates better video generation."
+        },
+        {
+          "name": "fvd",
+          "description": "Frechet Video Distance uses a model that captures coherence for changes in frames and the quality of each frame. A smaller score indicates better video generation."
+        },
+        {
+          "name": "clipsim",
+          "description": "CLIPSIM measures similarity between video frames and text using an image-text similarity model. A higher score indicates better video generation."
+        }
+      ],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [
+        "iejMac/CLIP-MSR-VTT",
+        "quchenyuan/UCF101-ZIP",
+        "nateraw/kinetics",
+        "HuggingFaceM4/something_something_v2",
+        "HuggingFaceM4/webvid",
+        "iejMac/CLIP-DiDeMo"
+      ],
+      "example_models": [
+        "tencent/HunyuanVideo",
+        "Lightricks/LTX-Video",
+        "nvidia/Cosmos-1.0-Diffusion-7B-Text2World",
+        "Lightricks/LTX-Video-0.9.8-13B-distilled"
+      ],
+      "spec": {
+        "input": "hf_specs/text-to-video/input.json",
+        "output": "hf_specs/text-to-video/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-text-to-text": {
+      "name": "Image-Text-to-Text",
+      "modality": "multimodal",
+      "subtasks": [],
+      "summary": "Image-text-to-text models take in an image and text prompt and output text. These models are also called vision-language models, or VLMs. The difference from image-to-text models is that these models take an additional text input, not restricting the model to certain use cases like image captioning, and may also be trained to accept a conversation as input.",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "liuhaotian/LLaVA-Instruct-150K",
+        "DAMO-NLP-SG/multimodal_textbook",
+        "HuggingFaceM4/the_cauldron",
+        "HuggingFaceM4/WebSight"
+      ],
+      "example_models": [
+        "HuggingFaceTB/SmolVLM-Instruct",
+        "zai-org/GLM-4.5V",
+        "rednote-hilab/dots.ocr",
+        "Qwen/Qwen2.5-VL-3B-Instruct",
+        "microsoft/Magma-8B"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-text-to-image": {
+      "name": "Image-Text-to-Image",
+      "modality": "multimodal",
+      "subtasks": [],
+      "summary": "Image-text-to-image models take an image and a text prompt as input and generate a new image based on the reference image and text instructions. These models are useful for image editing, style transfer, image variations, and guided image generation tasks.",
+      "metrics": [
+        {
+          "name": "FID",
+          "description": "The Fréchet Inception Distance (FID) calculates the distance between distributions between synthetic and real samples. A lower FID score indicates better similarity between the distributions of real and generated images."
+        },
+        {
+          "name": "CLIP",
+          "description": "CLIP Score measures the similarity between the generated image and the text prompt using CLIP embeddings. A higher score indicates better alignment with the text prompt."
+        }
+      ],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [],
+      "example_models": [
+        "black-forest-labs/FLUX.2-dev"
+      ],
+      "spec": {
+        "input": "hf_specs/image-text-to-image/input.json",
+        "output": "hf_specs/image-text-to-image/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-text-to-video": {
+      "name": "Image-Text-to-Video",
+      "modality": "multimodal",
+      "subtasks": [],
+      "summary": "Image-text-to-video models take an reference image and a text instructions as and generate a video based on them. These models are useful for animating still images, creating dynamic content from static references, and generating videos with specific motion or transformation guidance.",
+      "metrics": [
+        {
+          "name": "fvd",
+          "description": "Frechet Video Distance uses a model that captures coherence for changes in frames and the quality of each frame. A smaller score indicates better video generation."
+        },
+        {
+          "name": "clipsim",
+          "description": "CLIPSIM measures similarity between video frames and text using an image-text similarity model. A higher score indicates better video generation."
+        }
+      ],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [],
+      "example_models": [
+        "Lightricks/LTX-Video"
+      ],
+      "spec": {
+        "input": "hf_specs/image-text-to-video/input.json",
+        "output": "hf_specs/image-text-to-video/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "visual-question-answering": {
+      "name": "Visual Question Answering",
+      "modality": "multimodal",
+      "subtasks": [
+        {
+          "id": "visual-question-answering",
+          "name": "Visual Question Answering"
+        }
+      ],
+      "summary": "Visual Question Answering is the task of answering open-ended questions based on an image. They output natural language responses to natural language questions.",
+      "metrics": [
+        {
+          "name": "accuracy",
+          "description": ""
+        },
+        {
+          "name": "wu-palmer similarity",
+          "description": "Measures how much a predicted answer differs from the ground truth based on the difference in their semantic meaning."
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "Graphcore/vqa",
+        "facebook/textvqa"
+      ],
+      "example_models": [
+        "google/deplot",
+        "google/matcha-base",
+        "google/pix2struct-ocrvqa-large"
+      ],
+      "spec": {
+        "input": "hf_specs/visual-question-answering/input.json",
+        "output": "hf_specs/visual-question-answering/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "document-question-answering": {
+      "name": "Document Question Answering",
+      "modality": "multimodal",
+      "subtasks": [
+        {
+          "id": "document-question-answering",
+          "name": "Document Question Answering"
+        }
+      ],
+      "summary": "Document Question Answering (also known as Document Visual Question Answering) is the task of answering questions on document images. Document question answering models take a (document, question) pair as input and return an answer in natural language. Models usually rely on multi-modal features, combining text, position of words (bounding-boxes) and image.",
+      "metrics": [
+        {
+          "name": "anls",
+          "description": "The evaluation metric for the DocVQA challenge is the Average Normalized Levenshtein Similarity (ANLS). This metric is flexible to character regognition errors and compares the predicted answer with the ground truth answer."
+        },
+        {
+          "name": "exact-match",
+          "description": "Exact Match is a metric based on the strict character match of the predicted answer and the right answer. For answers predicted correctly, the Exact Match will be 1. Even if only one character is different, Exact Match will be 0"
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        "HuggingFaceM4/Docmatix",
+        "eliolio/docvqa"
+      ],
+      "example_models": [
+        "impira/layoutlm-document-qa",
+        "impira/layoutlm-invoices",
+        "microsoft/udop-large",
+        "google/pix2struct-docvqa-large"
+      ],
+      "spec": {
+        "input": "hf_specs/document-question-answering/input.json",
+        "output": "hf_specs/document-question-answering/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "zero-shot-image-classification": {
+      "name": "Zero-Shot Image Classification",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Zero-shot image classification is the task of classifying previously unseen classes during training of a model.",
+      "metrics": [
+        {
+          "name": "top-K accuracy",
+          "description": "Computes the number of times the correct label appears in top K labels predicted"
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [
+        ""
+      ],
+      "example_models": [
+        "visheratin/mexma-siglip",
+        "google/siglip2-base-patch16-224",
+        "intfloat/mmE5-mllama-11b-instruct",
+        "jinaai/jina-clip-v2",
+        "microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224"
+      ],
+      "spec": {
+        "input": "hf_specs/zero-shot-image-classification/input.json",
+        "output": "hf_specs/zero-shot-image-classification/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "graph-ml": {
+      "name": "Graph Machine Learning",
+      "modality": "other",
+      "subtasks": [],
+      "summary": "",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": false
+    },
+    "mask-generation": {
+      "name": "Mask Generation",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Mask generation is the task of generating masks that identify a specific object or region of interest in a given image. Masks are often used in segmentation tasks, where they provide a precise way to isolate the object of interest for further processing or analysis.",
+      "metrics": [
+        {
+          "name": "Intersection over Union (IoU)",
+          "description": "IoU is used to measure the overlap between predicted mask and the ground truth mask."
+        }
+      ],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "merve/coco2017",
+        "rocky93/BraTS_segmentation"
+      ],
+      "example_models": [
+        "Zigeng/SlimSAM-uniform-50",
+        "facebook/sam2-hiera-large"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "zero-shot-object-detection": {
+      "name": "Zero-Shot Object Detection",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Zero-shot object detection is a computer vision task to detect objects and their classes in images, without any prior training or knowledge of the classes. Zero-shot object detection models receive an image as input, as well as a list of candidate classes, and output the bounding boxes and labels where the objects have been detected.",
+      "metrics": [
+        {
+          "name": "Average Precision",
+          "description": "The Average Precision (AP) metric is the Area Under the PR Curve (AUC-PR). It is calculated for each class separately"
+        },
+        {
+          "name": "Mean Average Precision",
+          "description": "The Mean Average Precision (mAP) metric is the overall average of the AP values"
+        },
+        {
+          "name": "APα",
+          "description": "The APα metric is the Average Precision at the IoU threshold of a α value, for example, AP50 and AP75"
+        }
+      ],
+      "libraries": [
+        "transformers",
+        "transformers.js"
+      ],
+      "example_datasets": [],
+      "example_models": [
+        "openmmlab-community/mm_grounding_dino_large_all",
+        "fushh7/LLMDet"
+      ],
+      "spec": {
+        "input": "hf_specs/zero-shot-object-detection/input.json",
+        "output": "hf_specs/zero-shot-object-detection/output.json"
+      },
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "text-to-3d": {
+      "name": "Text-to-3D",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Text-to-3D models take in text input and produce 3D output.",
+      "metrics": [],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [
+        "allenai/objaverse-xl",
+        "tiange/Cap3D"
+      ],
+      "example_models": [
+        "openai/shap-e",
+        "ashawkey/LGM"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-to-3d": {
+      "name": "Image-to-3D",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Image-to-3D models take in image input and produce 3D output.",
+      "metrics": [],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [
+        "allenai/objaverse-xl",
+        "dylanebert/iso3d"
+      ],
+      "example_models": [
+        "TencentARC/InstantMesh",
+        "tencent/HunyuanWorld-1",
+        "hwjiang/Real3D",
+        "stabilityai/stable-point-aware-3d"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "image-feature-extraction": {
+      "name": "Image Feature Extraction",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Image feature extraction is the task of extracting features learnt in a computer vision model.",
+      "metrics": [],
+      "libraries": [
+        "timm",
+        "transformers"
+      ],
+      "example_datasets": [
+        "imagenet-1k"
+      ],
+      "example_models": [
+        "timm/vit_large_patch14_dinov2.lvd142m",
+        "nvidia/MambaVision-T-1K",
+        "facebook/dino-vitb16",
+        "apple/aimv2-large-patch14-336-distilled",
+        "OpenGVLab/InternViT-6B-448px-V1-2"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "video-text-to-text": {
+      "name": "Video-Text-to-Text",
+      "modality": "multimodal",
+      "subtasks": [],
+      "summary": "Video-text-to-text models take in a video and a text prompt and output text. These models are also called video-language models.",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "lmms-lab/Video-MME",
+        "lmms-lab/VideoChatGPT",
+        "HuggingFaceFV/finevideo"
+      ],
+      "example_models": [
+        "Vision-CAIR/LongVU_Qwen2_7B",
+        "GoodiesHere/Apollo-LMMs-Apollo-7B-t32",
+        "HuggingFaceTB/SmolVLM2-2.2B-Instruct"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "keypoint-detection": {
+      "name": "Keypoint Detection",
+      "modality": "cv",
+      "subtasks": [
+        {
+          "id": "pose-estimation",
+          "name": "Pose Estimation"
+        }
+      ],
+      "summary": "Keypoint detection is the task of identifying meaningful distinctive points or features in an image.",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "Vincent-luo/hagrid-mediapipe-hands"
+      ],
+      "example_models": [
+        "magic-leap-community/superpoint",
+        "magic-leap-community/superglue_outdoor",
+        "qualcomm/RTMPose-Body2d",
+        "ETH-CVG/lightglue_disk"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "visual-document-retrieval": {
+      "name": "Visual Document Retrieval",
+      "modality": "multimodal",
+      "subtasks": [],
+      "summary": "Visual document retrieval is the task of searching for relevant image-based documents, such as PDFs. These models take a text query and multiple documents as input and return the top-most relevant documents and relevancy scores as output.",
+      "metrics": [
+        {
+          "name": "Normalized Discounted Cumulative Gain at K",
+          "description": "NDCG@k scores ranked recommendation lists for top-k results. 0 is the worst, 1 is the best."
+        }
+      ],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "vidore/colpali_train_set"
+      ],
+      "example_models": [
+        "vidore/colqwen2-v1.0",
+        "Tevatron/OmniEmbed-v0.1"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "any-to-any": {
+      "name": "Any-to-Any",
+      "modality": "multimodal",
+      "subtasks": [],
+      "summary": "Any-to-any models can understand two or more modalities and output two or more modalities.",
+      "metrics": [],
+      "libraries": [
+        "transformers"
+      ],
+      "example_datasets": [
+        "PKU-Alignment/align-anything"
+      ],
+      "example_models": [
+        "Qwen/Qwen2.5-Omni-7B",
+        "OmniGen2/OmniGen2",
+        "openbmb/MiniCPM-o-2_6",
+        "ByteDance-Seed/BAGEL-7B-MoT"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "video-to-video": {
+      "name": "Video-to-Video",
+      "modality": "cv",
+      "subtasks": [],
+      "summary": "Video-to-video models take one or more videos as input and generate new videos as output. They can enhance quality, interpolate frames, modify styles, or create new motion dynamics, enabling creative applications, video production, and research.",
+      "metrics": [],
+      "libraries": [
+        "diffusers"
+      ],
+      "example_datasets": [
+        "suimu/VIRESET",
+        "zhangsh2001/LongV-EVAL",
+        "Iceclear/SeedVR_VideoDemos"
+      ],
+      "example_models": [
+        "decart-ai/Lucy-Edit-Dev",
+        "LeoLau/Shape-for-Motion",
+        "nvidia/Cosmos-Transfer2.5-2B",
+        "numz/SeedVR2_comfyUI"
+      ],
+      "spec": null,
+      "hidden_on_hub": false,
+      "has_task_page": true
+    },
+    "other": {
+      "name": "Other",
+      "modality": "other",
+      "subtasks": [],
+      "summary": "",
+      "metrics": [],
+      "libraries": [],
+      "example_datasets": [],
+      "example_models": [],
+      "spec": null,
+      "hidden_on_hub": true,
+      "has_task_page": false
+    }
+  }
+}
