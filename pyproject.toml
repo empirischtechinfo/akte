@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "akte"
 version = "0.3.0"
-description = "Keep ML training runs (models, configs, metrics) and datasets versioned in S3."
+description = "Keep ML training runs (models, configs, metrics) and datasets versioned in S3 or Azure Blob Storage."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -20,7 +20,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "moto[s3]>=5.0"]
+azure = ["azure-storage-blob>=12.19"]  # Azure Blob Storage
+dev = ["pytest>=8", "moto[s3]>=5.0", "azure-storage-blob>=12.19"]
 
 [project.scripts]
 akte = "akte.cli:app"

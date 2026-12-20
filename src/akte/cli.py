@@ -1,7 +1,11 @@
 """Command-line interface: a thin layer over akte.vault.Vault."""
 
+import enum
 import functools
 import json
+import os
+import re
+import sys
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -26,7 +30,7 @@ from rich.progress import (
 from rich.table import Table
 from rich.text import Text
 
-from akte import __version__, utils
+from akte import __version__, credentials, utils
 from akte import profiles as profile_catalog
 from akte import tasks as task_catalog
 from akte.datasets import Dataset
@@ -34,12 +38,15 @@ from akte.errors import VaultError
 from akte.manifest import Manifest
 from akte.settings import (
     PROJECT_FILE,
+    STORAGES,
+    Settings,
     global_config_path,
     legacy_hints,
     load_settings,
     read_settings_file,
     write_settings,
 )
+from akte.store import S3Store, azure_store
 from akte.vault import DEFINITION_FILE, Vault, check_folder, read_metrics
 
 # Locals are hidden in tracebacks so credentials never end up in a pasted error.
@@ -61,6 +68,11 @@ Project = Annotated[Optional[str], typer.Option("--project", "-p", help="Project
 Ref = Annotated[str, typer.Argument(help="Run id (or a unique start/end of it), an alias, or 'latest'.")]
 
 
+class Storage(str, enum.Enum):
+    s3 = "s3"
+    azure = "azure"
+
+
 # -- helpers ---------------------------------------------------------------------
 
 
@@ -76,13 +88,16 @@ def friendly_errors(fn):
             for hint in legacy_hints():
                 err.print(f"[yellow]hint:[/] {escape(hint)}")
         except NoCredentialsError:
+            also = " (`aws configure` works too)" if credentials.aws_cli_installed() else ""
             err.print(
-                "[red]error:[/] no AWS credentials found. Run `aws configure` (or `aws sso login`), "
-                "set AWS_PROFILE, or use `akte init --aws-profile NAME`."
+                "[red]error:[/] no AWS key found. Run `akte init --global` to enter an access key, "
+                f"or set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY{also}."
             )
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code", "?")
             err.print(f"[red]S3 error ({escape(str(code))}):[/] {escape(str(exc))}")
+            if code in ("403", "AccessDenied", "InvalidAccessKeyId", "SignatureDoesNotMatch", "ExpiredToken"):
+                err.print("[yellow]hint:[/] run `akte init --global` to enter another access key")
         except BotoCoreError as exc:
             err.print(f"[red]AWS error:[/] {escape(str(exc))}")
         raise typer.Exit(1)
@@ -91,7 +106,10 @@ def friendly_errors(fn):
 
 
 def _vault() -> Vault:
-    return Vault(load_settings())
+    settings = load_settings()
+    if _interactive():
+        settings = _ask_what_is_missing(settings)
+    return Vault(settings)
 
 
 @contextmanager
@@ -165,6 +183,165 @@ def _print_pairs(title: str, values: dict[str, Any], *, metric: bool = False) ->
         out.print(f"[dim]... and {len(items) - MAX_ROWS} more {title} (see --json)[/]")
 
 
+def _where(settings: Settings) -> str:
+    """The bucket or container that the settings name, for messages."""
+    if _is_azure(settings):
+        account = f" in account {escape(settings.azure_account)}" if settings.azure_account else ""
+        return f"Azure container {escape(str(settings.bucket))}{account}"
+    return f"bucket {escape(str(settings.bucket))}"
+
+
+# -- questions: what a push needs, and nothing more --------------------------------------
+
+S3_BUCKET = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")
+AZURE_ACCOUNT = re.compile(r"[a-z0-9]{3,24}")
+AZURE_CONTAINER = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def _interactive() -> bool:
+    """akte asks questions only when someone can answer them, and see them: not into a pipe."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _is_azure(settings: Settings) -> bool:
+    return (settings.storage or "s3").lower() == "azure"
+
+
+def _ask(text: str, default: str | None = None, *, problem: Any = None, secret: bool = False) -> str:
+    """Ask until the answer is not empty and problem(answer) finds nothing wrong with it."""
+    while True:
+        answer = typer.prompt(text, default=default, hide_input=secret).strip()
+        found = "an answer is needed" if not answer else problem(answer) if problem else None
+        if not found:
+            return answer
+        err.print(f"[red]error:[/] {found}")
+
+
+def _s3_bucket(answer: str) -> str:
+    return answer.removeprefix("s3://").strip("/")
+
+
+def _ask_storage(settings: Settings) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Ask where the runs go. Returns the values for config.toml, and the old ones to drop."""
+    current = (settings.storage or "s3").lower()
+    storage = _ask(
+        "Keep the runs in s3 or azure", current, problem=lambda a: None if a.lower() in STORAGES else "answer s3 or azure"
+    ).lower()
+    same = storage == current
+    drop = () if same else ("endpoint_url", "region")  # they belonged to the other kind of storage
+    if storage == "s3":
+        bucket = _ask(
+            "S3 bucket",
+            settings.bucket if same else None,
+            problem=lambda a: None
+            if S3_BUCKET.fullmatch(_s3_bucket(a))
+            else "an S3 bucket name has 3 to 63 lowercase letters, digits, '.' and '-'",
+        )
+        if _s3_bucket(bucket) != settings.bucket and "region" not in drop:
+            drop += ("region",)  # a new bucket: akte finds its region again
+        return {"storage": "s3", "bucket": _s3_bucket(bucket)}, drop
+    account = _ask(
+        "Azure storage account",
+        settings.azure_account if same else None,
+        problem=lambda a: None if AZURE_ACCOUNT.fullmatch(a) else "a storage account name has 3 to 24 lowercase letters and digits",
+    )
+    container = _ask(
+        "Container",
+        settings.bucket if same else None,
+        problem=lambda a: None
+        if 3 <= len(a) <= 63 and AZURE_CONTAINER.fullmatch(a)
+        else "a container name has 3 to 63 lowercase letters, digits and single '-'",
+    )
+    return {"storage": "azure", "azure_account": account, "bucket": container}, drop
+
+
+def _key_in_use(settings: Settings) -> tuple[str | None, bool]:
+    """Where akte finds the key now, in words (None: nowhere), and whether it comes from the
+    environment or the aws_profile setting, which win over a key that akte saves."""
+    if _is_azure(settings):
+        found = credentials.azure_secret(settings)
+        return (found.source, found.source != credentials.SAVED_KEY) if found else (None, False)
+    fixed = bool(settings.aws_profile) or any(os.environ.get(v) for v in credentials.AWS_VARIABLES)
+    return credentials.aws_source(settings), fixed
+
+
+def _ask_key(settings: Settings, in_use: str | None) -> Any:
+    """Ask for an access key (S3), or an account key or SAS token (Azure). None: keep the one in use."""
+    azure = _is_azure(settings)
+    text = "Azure account key or SAS token" if azure else "AWS access key ID"
+    if in_use:
+        text += f" (press Enter to use {in_use})"
+    while True:
+        answer = typer.prompt(text, default="" if in_use else None, show_default=False, hide_input=azure).strip()
+        if answer or in_use:
+            break
+        err.print("[red]error:[/] an answer is needed")
+    if not answer:
+        return None
+    if not azure:
+        return {"access_key_id": answer, "secret_access_key": _ask("AWS secret access key", secret=True)}
+    kind = credentials.azure_kind(answer)
+    account = settings.azure_account
+    if kind == "connection_string":
+        named = credentials.connection_string_account(answer)
+        if named and account and named != account:
+            raise VaultError(f"this connection string is for storage account {named!r}, not {account!r}")
+        account = named or account
+    return credentials.AzureSecret(kind, answer, account, "the key you entered")
+
+
+def _test(settings: Settings, key: Any = None) -> str | None:
+    """Reach the bucket with this key (None: the one akte finds). Returns an S3 bucket's region."""
+    region = None
+    if _is_azure(settings):
+        azure_store(settings, key).check()
+    else:
+        region = S3Store(
+            str(settings.bucket),
+            profile=None if key else settings.aws_profile,
+            region=settings.region,
+            endpoint_url=settings.endpoint_url,
+            keys=key or credentials.aws_keys(settings),
+        ).region()
+    shown = f" (region {region})" if region and not settings.endpoint_url else ""
+    out.print(f"[green]ok:[/] {_where(settings)} is reachable{shown}")
+    return region
+
+
+def _setup_key(settings: Settings, *, ask: bool, replace: bool, check: bool = True, save_region: bool = False) -> None:
+    """Ask for the key when akte has none (with replace: also when it has one). Then test the
+    bucket (check), and save the new key. Nothing is saved when the test fails."""
+    in_use, fixed = _key_in_use(settings)
+    key = None
+    if ask and not fixed and (replace or not in_use):
+        key = _ask_key(settings, in_use)
+    elif fixed and replace:
+        out.print(f"using {in_use}")
+    if check:
+        region = _test(settings, key)
+        machine = read_settings_file(global_config_path())
+        if save_region and region and not (settings.region or settings.endpoint_url) and machine.get("bucket") == settings.bucket:
+            write_settings(global_config_path(), {"region": region})
+    if key is not None:
+        if isinstance(key, credentials.AzureSecret):
+            saved = credentials.save("azure", {"account": key.account or settings.azure_account, key.kind: key.value})
+        else:
+            saved = credentials.save("aws", key)
+        out.print(f"saved the key in {escape(str(saved))}, which only you can read")
+
+
+def _ask_what_is_missing(settings: Settings) -> Settings:
+    """In a terminal, a command asks for the bucket and the key that akte doesn't have."""
+    if not settings.bucket:
+        out.print("akte needs to know where to keep the runs. The answers are saved for this machine.")
+        values, drop = _ask_storage(settings)
+        out.print(f"wrote {escape(str(write_settings(global_config_path(), values, remove=drop)))}")
+        _setup_key(load_settings(), ask=True, replace=True, save_region=True)
+    elif not _key_in_use(settings)[0]:
+        _setup_key(settings, ask=True, replace=False)
+    return load_settings()
+
+
 def _version(value: bool) -> None:
     if value:
         out.print(f"akte {__version__}")
@@ -180,13 +357,13 @@ def main(
         bool, typer.Option("--version", callback=_version, is_eager=True, help="Show the version and exit.")
     ] = False,
 ) -> None:
-    """Keep ML training runs (models, configs, metrics, data) versioned in S3."""
+    """Keep ML training runs (models, configs, metrics, data) versioned in S3 or Azure Blob Storage."""
 
 
 @app.command()
 @friendly_errors
 def init(
-    bucket: Annotated[Optional[str], typer.Option(help="S3 bucket to keep runs in.")] = None,
+    bucket: Annotated[Optional[str], typer.Option(help="S3 bucket (or Azure container) to keep runs in.")] = None,
     project: Annotated[
         Optional[str], typer.Option("--project", "-p", help="Project name for this folder (default: the folder name).")
     ] = None,
@@ -199,31 +376,47 @@ def init(
         typer.Option(help="Task profile from `akte profiles` (default: the task's own), e.g. quantization."),
     ] = None,
     prefix: Annotated[Optional[str], typer.Option(help="Folder inside the bucket (default: akte).")] = None,
+    storage: Annotated[
+        Optional[Storage], typer.Option(help="s3 (AWS or S3-compatible) or azure (Azure Blob Storage).", case_sensitive=False)
+    ] = None,
     aws_profile: Annotated[Optional[str], typer.Option(help="AWS profile to use.")] = None,
     region: Annotated[Optional[str], typer.Option(help="AWS region of the bucket.")] = None,
-    endpoint_url: Annotated[Optional[str], typer.Option(help="S3-compatible endpoint (MinIO, R2, ...).")] = None,
+    endpoint_url: Annotated[
+        Optional[str], typer.Option(help="S3-compatible endpoint (MinIO, R2, ...), or an Azure blob endpoint.")
+    ] = None,
+    azure_account: Annotated[Optional[str], typer.Option(help="Azure storage account (with --storage azure).")] = None,
     global_: Annotated[
-        bool, typer.Option("--global", help="Save bucket settings for every project on this machine.")
+        bool,
+        typer.Option(
+            "--global",
+            help="Set up this machine: where the runs go, and the key to push them. In a terminal, akte asks.",
+        ),
     ] = False,
     check: Annotated[bool, typer.Option(help="Check the bucket and the project's registered task.")] = True,
 ) -> None:
-    """Set up this folder as a project with its task (or, with --global, this machine's defaults)."""
+    """Set up this folder as a project with its task (or, with --global, where this machine keeps the runs)."""
     values: dict[str, Any] = {
         "bucket": bucket,
         "prefix": prefix,
+        "storage": storage.value if storage else None,
         "aws_profile": aws_profile,
         "region": region,
         "endpoint_url": endpoint_url,
+        "azure_account": azure_account,
     }
     if global_:
         if project or task or profile:
             raise VaultError("project, task and profile are per folder: run `akte init --task TASK` there")
-        path = write_settings(global_config_path(), values)
+        # With no flags, akte asks. Flags are for scripts, and the key then comes from the environment.
+        asked = _interactive() and all(v is None for v in values.values())
+        drop: tuple[str, ...] = ()
+        if asked:
+            values, drop = _ask_storage(load_settings())
+        path = write_settings(global_config_path(), values, remove=drop)
         out.print(f"wrote {escape(str(path))}")
         settings = load_settings()
-        if settings.bucket and check:
-            Vault(settings).store.check()
-            out.print(f"[green]ok:[/] bucket {escape(settings.bucket)} is reachable")
+        if settings.bucket:  # with flags, akte asks only for a missing key
+            _setup_key(settings, ask=_interactive(), replace=asked, check=check, save_region=True)
         return
 
     project_file = Path.cwd() / PROJECT_FILE
@@ -239,9 +432,11 @@ def init(
     settings = load_settings(**values, project=name, task=task_ref, profile=profile_ref)
     registered = None
     if check and settings.bucket:
+        if _interactive() and not _key_in_use(settings)[0]:
+            _setup_key(settings, ask=True, replace=False)
         vault = Vault(settings)
         vault.store.check()
-        out.print(f"[green]ok:[/] bucket {escape(settings.bucket)} is reachable")
+        out.print(f"[green]ok:[/] {_where(settings)} is reachable")
         registered = vault.registration(name)
         if registered:
             registered_ref = task_catalog.ref(registered["task"])
@@ -293,7 +488,30 @@ def init(
             out.print(f"[green]ok:[/] {DEFINITION_FILE} meets {chosen_profile.key}")
     out.print(f"each build needs a build.yaml: `akte profiles template {chosen_profile.id} --build`")
     if not settings.bucket:
-        out.print("[yellow]no bucket set yet:[/] run `akte init --global --bucket NAME` (or pass --bucket)")
+        out.print("[yellow]no bucket set yet:[/] run `akte init --global`")
+
+
+@app.command()
+@friendly_errors
+def logout(
+    storage: Annotated[
+        Optional[Storage], typer.Argument(help="s3 or azure: delete only that key (default: both).", case_sensitive=False)
+    ] = None,
+) -> None:
+    """Delete the keys that akte saved on this machine. The bucket stays set."""
+    clouds = {Storage.s3: ("aws",), Storage.azure: ("azure",)}.get(storage, ("aws", "azure"))
+    deleted = credentials.forget(clouds)
+    for what in deleted:
+        out.print(f"deleted {escape(what)}")
+    if not deleted:
+        out.print("no saved key to delete")
+    # Keys in the environment or in ~/.aws are not akte's to delete. Name them, so that nobody
+    # thinks this machine can no longer reach the bucket when it still can.
+    settings = load_settings()
+    if ("azure" if _is_azure(settings) else "aws") in clouds:
+        found = _key_in_use(settings)[0]
+        if found:
+            out.print(f"[yellow]note:[/] akte can still use {escape(found)}. Logout deletes only the keys that akte saved.")
 
 
 @app.command()

@@ -5,8 +5,8 @@
 3. environment   AKTE_BUCKET, AKTE_PREFIX, AKTE_PROJECT, AKTE_PROFILE, ...
 4. explicit overrides (CLI flags / keyword arguments)
 
-Credentials never go in these files: boto3's normal credential chain
-(env vars, ~/.aws, SSO, instance roles) is used, optionally with a named AWS profile.
+Credentials never go in these files. `akte init --global` saves the keys that it asks for
+in another file (see akte.credentials).
 """
 
 from __future__ import annotations
@@ -27,16 +27,21 @@ DEFINITION_FILE = "akte.yaml"  # the project definition, next to PROJECT_FILE
 OLD_NAME = "mlvault"  # akte's name before 0.3.0: its files and variables are no longer read
 
 
+STORAGES = ("s3", "azure")
+
+
 @dataclass
 class Settings:
-    bucket: str | None = None
-    prefix: str = "akte"  # everything lives under s3://<bucket>/<prefix>/
+    bucket: str | None = None  # the S3 bucket, or the Azure container
+    prefix: str = "akte"  # everything lives under <bucket>/<prefix>/
     project: str | None = None
     task: str | None = None  # picked from the task catalog, e.g. "image-segmentation/semantic-segmentation"
     profile: str | None = None  # picked from `akte profiles`; default: the task's own profile
+    storage: str = "s3"  # s3 (AWS or S3-compatible) or azure (Azure Blob Storage)
     aws_profile: str | None = None  # AWS profile name; None = default credential chain
     region: str | None = None
-    endpoint_url: str | None = None  # S3-compatible stores: MinIO, Cloudflare R2, Ceph...
+    endpoint_url: str | None = None  # S3-compatible stores (MinIO, R2, Ceph...), or an Azure blob endpoint
+    azure_account: str | None = None  # Azure storage account name
 
 
 def global_config_path() -> Path:
@@ -108,9 +113,9 @@ def read_settings_file(path: Path) -> dict[str, object]:
         return tomllib.load(fh)
 
 
-def write_settings(path: Path, values: dict[str, object]) -> Path:
-    """Merge values into a flat TOML file (keeps keys that are already there)."""
-    current = read_settings_file(path)
+def write_settings(path: Path, values: dict[str, object], remove: tuple[str, ...] = ()) -> Path:
+    """Merge values into a flat TOML file (keeps keys that are already there, except those in remove)."""
+    current = {k: v for k, v in read_settings_file(path).items() if k not in remove}
     current.update({k: v for k, v in values.items() if v is not None})
     path.parent.mkdir(parents=True, exist_ok=True)
     # JSON string escaping is valid TOML basic-string escaping.

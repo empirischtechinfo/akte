@@ -12,13 +12,14 @@ from akte.cli import app
 def workdir(tmp_path, monkeypatch):
     """Fake AWS credentials, private config/cache folders, and an empty working folder."""
     for name in list(os.environ):
-        if name.startswith(("AKTE_", "MLVAULT_", "AWS_")):  # MLVAULT_*: akte's old name
+        if name.startswith(("AKTE_", "MLVAULT_", "AWS_", "AZURE_")):  # MLVAULT_*: akte's old name
             monkeypatch.delenv(name)
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
     monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "no-aws-config"))
     monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "no-aws-credentials"))
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")  # no instance role lookups
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setenv("COLUMNS", "200")
@@ -26,6 +27,12 @@ def workdir(tmp_path, monkeypatch):
     work.mkdir()
     monkeypatch.chdir(work)
     return work
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    """Commands run as in a terminal, so akte asks for what it's missing (answers come from input=)."""
+    monkeypatch.setattr("akte.cli._interactive", lambda: True)
 
 
 @pytest.fixture
@@ -45,8 +52,8 @@ def s3(bucket):
 def cli(s3):
     runner = CliRunner()
 
-    def invoke(*args, ok=True):
-        result = runner.invoke(app, [str(a) for a in args])
+    def invoke(*args, ok=True, input=None):
+        result = runner.invoke(app, [str(a) for a in args], input=input)
         if ok:
             assert result.exit_code == 0, f"{result.output}\n{result.exception!r}"
         return result

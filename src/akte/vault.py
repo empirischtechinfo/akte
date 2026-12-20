@@ -3,7 +3,7 @@
     from akte import Vault
     run = Vault.from_settings().push(models="out/", build="build.yaml", metrics_file="metrics.json")
 
-Bucket layout (under s3://<bucket>/<prefix>/)::
+Bucket layout (under <prefix>/ in the S3 bucket or the Azure container)::
 
     projects/<project>/project.json                   <- task, profile and akte.yaml, set by the first push
     projects/<project>/runs/<run_id>/manifest.json   <- written last: the commit marker
@@ -35,7 +35,7 @@ from akte.datasets import Dataset, DatasetUse, DatasetVersion
 from akte.errors import RunNotFound, VaultError
 from akte.manifest import DataEntry, FileEntry, Manifest
 from akte.settings import DEFINITION_FILE, Settings, cache_dir, load_settings, project_root
-from akte.store import ProgressCallback, S3Store
+from akte.store import ProgressCallback, Store, open_store
 
 PathLike = Union[str, "os.PathLike[str]"]
 Paths = Union[PathLike, Iterable[PathLike], None]
@@ -168,18 +168,11 @@ class DatasetPushPlan:
 
 
 class Vault:
-    def __init__(self, settings: Settings, store: S3Store | None = None):
+    def __init__(self, settings: Settings, store: Store | None = None):
         if not settings.bucket:
-            raise VaultError(
-                "no bucket configured: run `akte init --global --bucket NAME` or set AKTE_BUCKET"
-            )
+            raise VaultError("no bucket configured: run `akte init --global`, or set AKTE_BUCKET")
         self.settings = settings
-        self.store = store or S3Store(
-            settings.bucket,
-            profile=settings.aws_profile,
-            region=settings.region,
-            endpoint_url=settings.endpoint_url,
-        )
+        self.store = store or open_store(settings)
         prefix = (settings.prefix or "").strip("/")
         self.root = f"{prefix}/" if prefix else ""
 
@@ -566,7 +559,7 @@ class Vault:
         Manifests never change, so they're cached locally forever and listing
         only downloads the ones you haven't seen yet."""
         project = self.project_name(project)
-        cached = cache_dir() / self.store.bucket / self.root / project / f"{run_id}.json"
+        cached = cache_dir() / self.store.cache_id / self.root / project / f"{run_id}.json"
         if cached.is_file():
             try:
                 return Manifest.from_json(cached.read_bytes())
@@ -767,7 +760,7 @@ class Vault:
     def _dataset_cache(self, key: str) -> Path:
         # Objects under datasets/ never change once written, so a local copy stays valid.
         # Project names can't start with '.', so this folder never clashes with a project's.
-        return cache_dir() / self.store.bucket / self.root / ".datasets" / key[len(f"{self.root}datasets/") :]
+        return cache_dir() / self.store.cache_id / self.root / ".datasets" / key[len(f"{self.root}datasets/") :]
 
     def _read_fixed_json(self, key: str) -> Any:
         """A JSON object under datasets/ (None if it doesn't exist), through the local cache."""

@@ -1,21 +1,22 @@
 # akte
 
-A small CLI that keeps your ML training runs (model, configs, metrics, data) and your datasets versioned in an S3 bucket. It needs no database and no tracking server. The bucket is the source of truth, and every run is a folder with a manifest.
+A small CLI that keeps your ML training runs (model, configs, metrics, data) and your datasets versioned in an S3 bucket or an Azure Blob Storage container. It needs no database and no tracking server. The bucket is the source of truth, and every run is a folder with a manifest. (On Azure, the container is the bucket.)
 
 ## Install
 
 ```bash
 uv tool install .            # or: pipx install .
+uv tool install ".[azure]"   # with Azure Blob Storage
 # development:
-uv venv && uv pip install -e ".[dev]" && pytest     # tests use an in-memory S3, no AWS needed
+uv venv && uv pip install -e ".[dev]" && pytest     # tests use an in-memory S3 and a local Azure test server: no cloud account needed
 ```
 
-You need Python 3.10+ and AWS credentials set up the usual way (`aws configure`, `aws sso login`, `AWS_PROFILE` or an instance role). Credentials never go in akte's config files.
+You need Python 3.10+, a bucket and a key for it. You don't need the AWS CLI or the Azure CLI: `akte init --global` asks for the bucket and the key (see [Storage and keys](#storage-and-keys)).
 
 ## Quick start
 
 ```bash
-akte init --global --bucket my-ml-bucket     # once per machine
+akte init --global                           # once per machine: asks for the bucket and a key
 cd ~/work/yolox-pylon && akte init --task object-detection
                                               # once per project: writes .akte.toml and akte.yaml
 $EDITOR akte.yaml && akte check               # fill in the project definition, then check it
@@ -33,6 +34,30 @@ akte datasets                                 # every dataset, and the runs that
 
 You can refer to a build by its full id, any unique start or end of it (for example the last 6 characters), an alias, or `latest`. Commit `.akte.toml` and `akte.yaml` to git.
 
+## Storage and keys
+
+Run `akte init --global` once per machine. It asks only what a push needs: where to keep the runs, and a key.
+
+```
+$ akte init --global
+Keep the runs in s3 or azure [s3]:
+S3 bucket: my-ml-bucket
+wrote ~/.config/akte/config.toml
+AWS access key ID: AKIA...
+AWS secret access key:
+ok: bucket my-ml-bucket is reachable (region eu-central-1)
+saved the key in ~/.config/akte/credentials.toml, which only you can read
+```
+
+For Azure, answer `azure`: akte then asks for the storage account, the container, and an account key or SAS token (a connection string works too). Install the extra first: `uv tool install ".[azure]"`.
+
+- akte tests the key on the bucket before it saves it. The bucket, its region and the storage account go in `~/.config/akte/config.toml`. The key goes in `~/.config/akte/credentials.toml`, which only you can read.
+- To change something, run `akte init --global` again. Press Enter to keep an answer.
+- `akte logout` deletes the saved keys (`akte logout s3` or `akte logout azure` deletes one of them). The bucket stays set, so the next command asks only for a key. Keys in environment variables or in `~/.aws` are not akte's to delete: `akte logout` tells you when it still finds one.
+- A command that finds no bucket or no key asks the same questions. A teammate who clones a project with the bucket in `.akte.toml` is asked for a key only.
+- You don't need the AWS CLI or the Azure CLI. If the machine has AWS credentials already (`aws configure`, an instance role), press Enter at the key question to use them.
+- In CI, nobody can answer: set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `AZURE_STORAGE_KEY` or `AZURE_STORAGE_SAS_TOKEN`, and give the rest as flags: `akte init --global --bucket NAME`, or `akte init --global --storage azure --azure-account NAME --bucket CONTAINER`. These variables, and the `aws_profile` setting, win over a saved key.
+
 ## Tasks: picked from a fixed catalog
 
 Every project picks one task from a fixed catalog, optionally narrowed to a subtask. Nobody defines their own. The catalog is Hugging Face's task list from the [`@huggingface/tasks`](https://github.com/huggingface/huggingface.js/tree/main/packages/tasks) package (MIT licence, see `src/akte/data/HF_TASKS_LICENSE`). Its task ids are the Hub's `pipeline_tag` values, so they match model cards there.
@@ -45,7 +70,7 @@ akte tasks show image-segmentation  # subtasks, suggested metrics, inference inp
 akte init --task image-segmentation/semantic-segmentation
 ```
 
-The task is recorded in every manifest. A project's first push also registers its task in the bucket (`projects/<project>/project.json`). That push uses an S3 conditional write, so two machines can't register different tasks. After that, `init` and `push` are checked against the registration, and a project's task can't change: a different task needs a new project. On a new machine, `akte init --project NAME` picks up the registered task by itself.
+The task is recorded in every manifest. A project's first push also registers its task in the bucket (`projects/<project>/project.json`). That push uses a conditional write (`If-None-Match`), so two machines can't register different tasks. After that, `init` and `push` are checked against the registration, and a project's task can't change: a different task needs a new project. On a new machine, `akte init --project NAME` picks up the registered task by itself.
 
 To refresh the catalog when Hugging Face adds tasks:
 
@@ -148,6 +173,8 @@ s3://<bucket>/akte/
   blobs/sha256/ab/abcdef...    # data files, each stored once by content hash
 ```
 
+On Azure, the layout is the same, under `akte/` in the container.
+
 The manifest records the run id, task, profile and definition version, the build form, time, user and host, message, tags, params (flattened from your YAML/JSON/TOML configs) and metrics (every number in your metrics file). It also records the git commit, branch, remote and dirty flag, plus every file and data file with its size and SHA-256.
 
 ## Design rules (keep them as it grows)
@@ -155,18 +182,31 @@ The manifest records the run id, task, profile and definition version, the build
 1. **Runs are immutable.** A run is never edited after it's pushed: you push a new one instead. Manifests can then be cached forever (`~/.cache/akte`), and concurrent pushes can't clash.
 2. **The manifest is written last.** It acts as the commit. An interrupted push leaves an invisible half-run, never a broken one.
 3. **Data is content-addressed.** Each data file is stored once under its hash and shared by every run and project. Pushing an unchanged dataset uploads nothing.
-4. **Aliases are the only objects that change.** With bucket versioning on, S3 keeps every past target of `production` at no extra effort.
-5. **No database.** Listing is an S3 prefix listing plus cached manifests. Add an index (SQLite/DuckDB) only when that gets slow.
-6. **Library first.** The CLI only parses arguments and prints. The logic lives in `vault.py` and storage in `store.py`, so to support GCS, Azure or local disk you replace that one class.
+4. **Aliases are the only objects that change.** With versioning on (bucket versioning on S3, blob versioning on Azure), every past target of `production` is kept at no extra effort.
+5. **No database.** Listing is a prefix listing plus cached manifests. Add an index (SQLite/DuckDB) only when that gets slow.
+6. **Library first.** The CLI only parses arguments and prints. The logic lives in `vault.py`. Storage is behind the small `Store` interface in `store.py` (S3 there, Azure in `azure_store.py`), so GCS or a local disk needs one more class.
+7. **Keys stay private.** They never go in `config.toml` or `.akte.toml`, which people share and commit. `akte init --global` keeps them in `credentials.toml`, which only you can read, and `akte logout` deletes them.
 
 ## Bucket setup (recommended)
+
+### AWS S3
 
 - Block all public access and turn on default encryption (SSE-S3 or SSE-KMS).
 - Turn on versioning. It keeps alias history and protects against accidental deletes.
 - Add lifecycle rules: abort incomplete multipart uploads after about 7 days, and move old runs to cheaper storage classes.
-- IAM: grant `s3:ListBucket` on the bucket, plus `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `akte/*`.
+- IAM: grant `s3:ListBucket` on the bucket, plus `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `akte/*`. An IAM user with only these rights gives a good key for `akte init --global`.
 
-For S3-compatible stores (MinIO, R2, Ceph), run `akte init --global --bucket NAME --endpoint-url http://localhost:9000`. A local MinIO is also handy for trying things out.
+For S3-compatible stores (MinIO, R2, Ceph), run `akte init --global --bucket NAME --endpoint-url http://localhost:9000`. A local MinIO is also handy for trying things out. `akte init --global` asks for their access keys too.
+
+### Azure Blob Storage
+
+- Install the extra: `uv tool install ".[azure]"` (or `pip install 'akte[azure]'`).
+- Make a storage account and a private container in it. akte doesn't make the container.
+- Turn on blob versioning or soft delete. It keeps alias history and protects against accidental deletes.
+- Key: make a SAS token for the container with read, write, delete and list rights (`sp=rwdl`), and give it to `akte init --global`. An account key works too, but it opens the whole account.
+- Add a lifecycle rule that moves old runs to the cool or cold tier. Azure deletes the uncommitted blocks of an interrupted upload after 7 days by itself.
+
+`--endpoint-url` takes another blob endpoint too, for example the Azurite emulator's `http://127.0.0.1:10000/devstoreaccount1`.
 
 ## Known limits and next steps
 
@@ -176,7 +216,7 @@ For S3-compatible stores (MinIO, R2, Ceph), run `akte init --global --bucket NAM
 - Datasets with very many small files: every file is hashed on each push. Push shards or archives, or add a local hash cache keyed by (path, size, mtime).
 - Lockfiles are taken from the folder you push from. The CLI can't see your training environment any other way.
 - `git/diff.patch` covers tracked files only.
-- If several people promote at once, make alias updates compare-and-swap with S3 conditional writes (`If-Match`).
+- If several people promote at once, make alias updates compare-and-swap with conditional writes (`If-Match`, on S3 and Azure).
 - Ideas: a training callback (PyTorch Lightning, HF Trainer), a config diff, DuckDB queries over manifests, a small web UI, notifications on promote.
 
 ## Upgrading from mlvault

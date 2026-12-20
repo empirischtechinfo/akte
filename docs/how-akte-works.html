@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How akte works</title>
-<meta name="claude:search" content="An interactive explainer of the akte code, a Python CLI and library that keeps machine-learning training runs and datasets in an S3 bucket. Pick a command such as push, pull, compare or datasets push to see a sequence diagram of its calls through cli.py, vault.py, store.py and the bucket, with numbered steps and line references. Also shows a module map, the bucket layout, the profile checks and the design rules. A code walkthrough, architecture guide and flow chart.">
+<meta name="claude:search" content="An interactive explainer of the akte code, a Python CLI and library that keeps machine-learning training runs and datasets in an S3 bucket or an Azure Blob Storage container. Pick a command such as push, pull, compare, init --global or datasets push to see a sequence diagram of its calls through cli.py, vault.py, store.py and the bucket, with numbered steps and line references. Also shows a module map, the bucket layout, the profile checks and the design rules. A code walkthrough, architecture guide and flow chart.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap">
@@ -167,11 +167,13 @@ figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
 <header class="band top">
  <div class="wrap">
   <h1>How akte works</h1>
-  <p class="lead">akte keeps each training run in your own S3 bucket: the model, configs, metrics and data. It also keeps named versions of datasets there. There is no database and no server. Each run is a folder, and its <code>manifest.json</code> is the record. Pick a command to follow its path through the code.</p>
+  <p class="lead">akte keeps each training run in your own S3 bucket or Azure Blob Storage container: the model, configs, metrics and data. It also keeps named versions of datasets there. There is no database and no server. Each run is a folder, and its <code>manifest.json</code> is the record. Pick a command to follow its path through the code.</p>
   <nav class="links scroll" aria-label="Sections"><a href="#flow">Flow</a><a href="#modules">Modules</a><a href="#bucket">Bucket</a><a href="#checks">Checks</a><a href="#config">Config</a><a href="#rules">Rules</a></nav>
   <div class="cmds" role="group" aria-label="Command">
    <button type="button" id="b-push" data-k="push" aria-pressed="true">push</button>
    <button type="button" id="b-init" data-k="init" aria-pressed="false">init</button>
+   <button type="button" id="b-setup" data-k="setup" aria-pressed="false">init --global</button>
+   <button type="button" id="b-logout" data-k="logout" aria-pressed="false">logout</button>
    <button type="button" id="b-check" data-k="check" aria-pressed="false">check</button>
    <button type="button" id="b-ls" data-k="ls" aria-pressed="false">ls</button>
    <button type="button" id="b-show" data-k="show" aria-pressed="false">show</button>
@@ -194,7 +196,7 @@ figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
   </div>
   <figure class="dia">
    <div id="seqwrap"><svg id="seq" role="img" aria-label="Sequence diagram of akte push"></svg></div>
-   <figcaption>Each arrow is one call, in order. A ring on store.py marks a request to S3: every S3 request goes through S3Store. Faded lanes take no part in this command.</figcaption>
+   <figcaption>Each arrow is one call, in order. A ring on the store lane marks a request to the bucket: every request goes through S3Store, or through AzureStore on Azure. Faded lanes take no part in this command.</figcaption>
   </figure>
   <ol class="steps" id="steps"></ol>
  </div>
@@ -202,11 +204,11 @@ figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
 
 <section class="band rule" id="modules">
  <div class="wrap">
-  <h2>Every command goes through Vault, and only store.py calls S3</h2>
+  <h2>Every command goes through Vault, and only the store talks to the bucket</h2>
   <div class="mods">
    <figure class="mapf">
     <div class="mapw">
-     <svg class="map" viewBox="0 0 720 528" role="img" aria-label="Module map: cli.py and your own Python code both call the Vault class in vault.py. Vault uses settings.py, utils.py, errors.py, profiles.py, tasks.py, manifest.py and datasets.py, and it reaches the S3 bucket only through store.py.">
+     <svg class="map" viewBox="0 0 720 528" role="img" aria-label="Module map: cli.py and your own Python code both call the Vault class in vault.py. Vault uses settings.py, utils.py, errors.py, profiles.py, tasks.py, manifest.py and datasets.py, and it reaches the bucket only through the store: S3Store in store.py, or AzureStore in azure_store.py. Both stores get their keys from credentials.py, which reads the key that akte init --global saves.">
       <defs><marker id="mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
       <rect x="110" y="12" width="220" height="56" rx="6"/>
       <text class="t1" x="220" y="36">cli.py</text>
@@ -225,7 +227,7 @@ figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
       <text class="t3" x="360" y="224">runs · get · resolve</text>
       <text class="t3" x="360" y="243">pull · aliases</text>
       <text class="t3" x="360" y="262">datasets · push_dataset</text>
-      <text class="t1 sm" x="360" y="289">builds every S3 key</text>
+      <text class="t1 sm" x="360" y="289">builds every object key</text>
       <rect x="10" y="112" width="150" height="48" rx="6"/><text class="t1" x="85" y="132">settings.py</text><text class="t2" x="85" y="150">files + AKTE_*</text>
       <rect x="10" y="166" width="150" height="48" rx="6"/><text class="t1" x="85" y="186">utils.py</text><text class="t2" x="85" y="204">hash · walk · git</text>
       <rect x="10" y="220" width="150" height="48" rx="6"/><text class="t1" x="85" y="240">errors.py</text><text class="t2" x="85" y="258">VaultError</text>
@@ -240,34 +242,50 @@ figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:75ch}
       <path class="ln" d="M470 190H558" marker-end="url(#mh)"/><text class="al ac" x="515" y="183">looks up</text>
       <path class="ln" d="M470 244H558" marker-end="url(#mh)"/><text class="al ac" x="515" y="237">builds</text>
       <path class="ln" d="M470 298H558" marker-end="url(#mh)"/><text class="al ac" x="515" y="291">hashes</text>
-      <path class="ln" d="M360 322V368" marker-end="url(#mh)"/>
-      <text class="al" x="372" y="350">read · write · create · upload · download · list</text>
-      <rect x="250" y="372" width="220" height="52" rx="6"/>
-      <text class="t1" x="360" y="394">store.py</text>
-      <text class="t2" x="360" y="413">class S3Store: every S3 call</text>
-      <path class="ln" d="M360 424V452" marker-end="url(#mh)"/>
-      <text class="al" x="372" y="443">boto3 over HTTPS</text>
-      <path class="bkt" d="M288 462L298 510Q360 524 422 510L432 462Z"/>
-      <ellipse class="bkt" cx="360" cy="462" rx="72" ry="9"/>
-      <text class="t1" x="360" y="496">S3 bucket</text>
+      <path class="ln" d="M320 322L162 370" marker-end="url(#mh)"/>
+      <path class="ln" d="M400 322L558 370" marker-end="url(#mh)"/>
+      <text class="al ac" x="360" y="350">the Store methods</text>
+      <rect x="60" y="372" width="170" height="52" rx="6"/>
+      <text class="t1" x="145" y="394">store.py</text>
+      <text class="t2" x="145" y="413">open_store() · S3Store</text>
+      <rect x="285" y="372" width="150" height="52" rx="6"/>
+      <text class="t1" x="360" y="394">credentials.py</text>
+      <text class="t2" x="360" y="413">the saved key</text>
+      <rect x="490" y="372" width="170" height="52" rx="6"/>
+      <text class="t1" x="575" y="394">azure_store.py</text>
+      <text class="t2" x="575" y="413">class AzureStore</text>
+      <path class="ln" d="M230 398H283" marker-end="url(#mh)"/><text class="al ac" x="257" y="391">keys</text>
+      <path class="ln" d="M490 398H437" marker-end="url(#mh)"/><text class="al ac" x="463" y="391">keys</text>
+      <path class="ln" d="M145 424V452" marker-end="url(#mh)"/>
+      <text class="al" x="157" y="443">boto3</text>
+      <path class="ln" d="M575 424V452" marker-end="url(#mh)"/>
+      <text class="al" x="587" y="443">Azure SDK</text>
+      <path class="bkt" d="M65 462L76 510Q145 525 214 510L225 462Z"/>
+      <ellipse class="bkt" cx="145" cy="462" rx="80" ry="9"/>
+      <text class="t1 sm" x="145" y="496">S3 bucket</text>
+      <path class="bkt" d="M495 462L506 510Q575 525 644 510L655 462Z"/>
+      <ellipse class="bkt" cx="575" cy="462" rx="80" ry="9"/>
+      <text class="t1 sm" x="575" y="496">Azure container</text>
      </svg>
     </div>
-    <figcaption>The CLI and your own Python code drive the same Vault class. To use GCS, Azure or a local disk, write one class with the methods of S3Store.</figcaption>
+    <figcaption>The CLI and your own Python code drive the same Vault class. open_store() picks S3Store or AzureStore from the storage setting. Another backend, such as GCS or a local disk, needs one more class with the same methods.</figcaption>
    </figure>
    <div class="bars">
     <h3>Lines per file</h3>
-    <div class="bar"><span class="n">cli.py</span><span class="b"><span style="width:100%"></span></span><b>1,010</b></div>
-    <div class="bar core"><span class="n">vault.py</span><span class="b"><span style="width:90.3%"></span></span><b>912</b></div>
-    <div class="bar"><span class="n">profiles.py</span><span class="b"><span style="width:48.8%"></span></span><b>493</b></div>
-    <div class="bar"><span class="n">utils.py</span><span class="b"><span style="width:18.8%"></span></span><b>190</b></div>
-    <div class="bar"><span class="n">datasets.py</span><span class="b"><span style="width:14.6%"></span></span><b>147</b></div>
-    <div class="bar"><span class="n">store.py</span><span class="b"><span style="width:11.8%"></span></span><b>119</b></div>
-    <div class="bar"><span class="n">settings.py</span><span class="b"><span style="width:11.7%"></span></span><b>118</b></div>
-    <div class="bar"><span class="n">tasks.py</span><span class="b"><span style="width:11.5%"></span></span><b>116</b></div>
-    <div class="bar"><span class="n">manifest.py</span><span class="b"><span style="width:7.7%"></span></span><b>78</b></div>
-    <div class="bar"><span class="n">__init__.py</span><span class="b"><span style="width:2.5%"></span></span><b>25</b></div>
-    <div class="bar"><span class="n">errors.py</span><span class="b"><span style="width:0.6%"></span></span><b>6</b></div>
-    <p class="note">cli.py is the largest file because it formats every table. init and compare also keep some logic there. The rest of the logic is in vault.py.</p>
+    <div class="bar"><span class="n">cli.py</span><span class="b"><span style="width:100%"></span></span><b>1,228</b></div>
+    <div class="bar core"><span class="n">vault.py</span><span class="b"><span style="width:73.7%"></span></span><b>905</b></div>
+    <div class="bar"><span class="n">profiles.py</span><span class="b"><span style="width:40.1%"></span></span><b>493</b></div>
+    <div class="bar"><span class="n">azure_store.py</span><span class="b"><span style="width:20.8%"></span></span><b>255</b></div>
+    <div class="bar"><span class="n">credentials.py</span><span class="b"><span style="width:16.1%"></span></span><b>198</b></div>
+    <div class="bar"><span class="n">utils.py</span><span class="b"><span style="width:15.5%"></span></span><b>190</b></div>
+    <div class="bar"><span class="n">store.py</span><span class="b"><span style="width:15.2%"></span></span><b>187</b></div>
+    <div class="bar"><span class="n">datasets.py</span><span class="b"><span style="width:12%"></span></span><b>147</b></div>
+    <div class="bar"><span class="n">settings.py</span><span class="b"><span style="width:10%"></span></span><b>123</b></div>
+    <div class="bar"><span class="n">tasks.py</span><span class="b"><span style="width:9.4%"></span></span><b>116</b></div>
+    <div class="bar"><span class="n">manifest.py</span><span class="b"><span style="width:6.4%"></span></span><b>78</b></div>
+    <div class="bar"><span class="n">__init__.py</span><span class="b"><span style="width:2%"></span></span><b>25</b></div>
+    <div class="bar"><span class="n">errors.py</span><span class="b"><span style="width:0.5%"></span></span><b>6</b></div>
+    <p class="note">cli.py is the largest file because it formats every table. init, compare and the setup questions also keep some logic there. The rest of the logic is in vault.py.</p>
    </div>
   </div>
   <div class="codebox">
@@ -289,7 +307,7 @@ print(version.ref)                                           # cylinder-kh@v1</p
  <div class="wrap">
   <h2>Each run is a folder that manifest.json closes</h2>
   <div class="tree">
-   <div class="r" style="--d:0"><span class="p">s3://&lt;bucket&gt;/&lt;prefix&gt;/</span><span class="t">The prefix defaults to akte.</span></div>
+   <div class="r" style="--d:0"><span class="p">&lt;bucket&gt;/&lt;prefix&gt;/</span><span class="t">The S3 bucket or the Azure container. The prefix defaults to akte.</span></div>
    <div class="r" style="--d:1"><span class="p">projects/&lt;project&gt;/</span><span class="t">One folder per project.</span></div>
    <div class="r" style="--d:2"><span class="p">project.json</span><span class="t">Task, profile and akte.yaml, with older definitions in a history list. The first push creates it with a conditional write. <b class="chg">changes</b></span></div>
    <div class="r" style="--d:2"><span class="p">runs/&lt;run_id&gt;/</span><span class="t">One folder per push. A run id is the UTC time plus 6 random hex digits, for example 20261218-091503-3fa9c1.</span></div>
@@ -305,7 +323,7 @@ print(version.ref)                                           # cylinder-kh@v1</p
    <div class="r" style="--d:1"><span class="p">datasets/names/&lt;name&gt;/&lt;version&gt;.json</span><span class="t">A named version, for example cylinder-kh/v1.json: fingerprint, files, size, who and when. A conditional write creates it last, and it never changes.</span></div>
    <div class="r" style="--d:1"><span class="p">blobs/sha256/&lt;ab&gt;/&lt;sha256&gt;</span><span class="t">Each data file once, by content, shared by every run and project.</span></div>
   </div>
-  <p class="cache">On your machine, <code>~/.cache/akte/&lt;bucket&gt;/&lt;prefix&gt;/&lt;project&gt;/&lt;run_id&gt;.json</code> keeps each manifest after its first download. Dataset file lists and named versions go in <code>.datasets/</code>, next to the project folders.</p>
+  <p class="cache">On your machine, <code>~/.cache/akte/&lt;bucket&gt;/&lt;prefix&gt;/&lt;project&gt;/&lt;run_id&gt;.json</code> keeps each manifest after its first download. On Azure, <code>azure/&lt;account&gt;/&lt;container&gt;</code> replaces <code>&lt;bucket&gt;</code>, and an S3-compatible store puts its host in front. Dataset file lists and named versions go in <code>.datasets/</code>, next to the project folders.</p>
  </div>
 </section>
 
@@ -316,7 +334,7 @@ print(version.ref)                                           # cylinder-kh@v1</p
   <div class="cols">
    <div class="forms">
     <div class="form"><p class="k">akte.yaml<span class="w">once per project</span></p><div><p>Labels, input format, eval sets and the primary metric, checked against the profile’s JSON Schema. A field still set to FILL_IN fails.</p><p class="ref">profiles.py:234-286</p></div></div>
-    <div class="form"><p class="k">build.yaml<span class="w">every build</span></p><div><p>Base model, seed, data and settings, checked against a second JSON Schema. text-classification also wants one threshold per operating point. Each <code>akte:&lt;name&gt;@&lt;version&gt;</code> must name a stored dataset.</p><p class="ref">profiles.py:289-304 · vault.py:535-552</p></div></div>
+    <div class="form"><p class="k">build.yaml<span class="w">every build</span></p><div><p>Base model, seed, data and settings, checked against a second JSON Schema. text-classification also wants one threshold per operating point. Each <code>akte:&lt;name&gt;@&lt;version&gt;</code> must name a stored dataset.</p><p class="ref">profiles.py:289-304 · vault.py:528-545</p></div></div>
     <div class="form"><p class="k">metrics<span class="w">every build</span></p><div><p>Each key must be known, finite and in range, and each required metric must be there.</p><p class="ref">profiles.py:307-386</p></div></div>
    </div>
    <div>
@@ -338,7 +356,7 @@ print(version.ref)                                           # cylinder-kh@v1</p
   <div class="reg">
    <h3>The registration</h3>
    <p>The first push writes project.json. After that, the project’s task and profile never change: a new task needs a new project name. A changed akte.yaml needs <code>version</code> + 1, and compare warns when two runs used different versions.</p>
-   <p class="ref">vault.py:239-289 · cli.py:536-539</p>
+   <p class="ref">vault.py:232-282 · cli.py:754-757</p>
   </div>
   <p class="cat">Profiles: generic, image-classification, image-segmentation, image-to-image, object-detection, pde, quantization, text-classification, text-generation. Tasks: the 57 tasks of @huggingface/tasks 0.22.67.</p>
  </div>
@@ -353,27 +371,30 @@ print(version.ref)                                           # cylinder-kh@v1</p
    <li><b>AKTE_* variables</b><span>For example <code>AKTE_BUCKET</code>.</span></li>
    <li class="win"><b>Flags and arguments</b><span><code>init</code> flags, or <code>Vault.from_settings(bucket=…)</code>.</span></li>
   </ol>
-  <p class="order">Read from left to right: a later value replaces an earlier one. settings.py:67-79</p>
-  <p class="cfg">The S3 settings are <code>bucket</code>, <code>prefix</code>, <code>region</code>, <code>endpoint_url</code> and <code>aws_profile</code> (settings.py:30-39). Credentials never go in these files: boto3 finds them in <code>AWS_ACCESS_KEY_ID</code> and <code>AWS_SECRET_ACCESS_KEY</code>, <code>~/.aws</code>, an SSO login or an instance role. <code>AKTE_PROFILE</code> sets the task profile. The AWS profile is <code>AKTE_AWS_PROFILE</code>.</p>
-  <p class="cfg">akte does not read the files and variables of mlvault, its old name. When a command stops with an error, it prints a hint for each old file or variable that it finds (settings.py:82-101).</p>
+  <p class="order">Read from left to right: a later value replaces an earlier one. settings.py:72-84</p>
+  <p class="cfg">The storage settings are <code>storage</code> (s3 or azure), <code>bucket</code> (the S3 bucket or the Azure container), <code>prefix</code>, <code>region</code>, <code>endpoint_url</code>, <code>aws_profile</code> and <code>azure_account</code> (settings.py:33-44). <code>AKTE_PROFILE</code> sets the task profile. The AWS profile is <code>AKTE_AWS_PROFILE</code>.</p>
+  <p class="cfg">Keys never go in these files. akte uses the first key that it finds (credentials.py:1-14). For AWS: the <code>aws_profile</code> setting, then <code>AWS_ACCESS_KEY_ID</code> or <code>AWS_PROFILE</code>, then the saved key, then the rest of the boto3 chain (<code>~/.aws</code>, SSO, instance roles). For Azure: <code>AZURE_STORAGE_CONNECTION_STRING</code>, <code>AZURE_STORAGE_KEY</code> or <code>AZURE_STORAGE_SAS_TOKEN</code>, then the saved key.</p>
+  <p class="cfg"><code>akte init --global</code> asks for the bucket and a key, tests the key on the bucket, and saves it in <code>~/.config/akte/credentials.toml</code>, which only you can read. So a machine needs neither the AWS CLI nor the Azure CLI (cli.py:311-330 · credentials.py:87-91 · credentials.py:114-128). <code>akte logout</code> deletes the saved keys. The bucket stays set, and akte names any other key that it still finds (cli.py:494-514 · credentials.py:94-111).</p>
+  <p class="cfg">akte does not read the files and variables of mlvault, its old name. When a command stops with an error, it prints a hint for each old file or variable that it finds (settings.py:87-106).</p>
  </div>
 </section>
 
 <section class="band rule" id="rules">
  <div class="wrap">
-  <h2>Six rules hold the design together</h2>
+  <h2>Seven rules hold the design together</h2>
   <div class="rules">
-   <div><h3>Runs never change</h3><p>A fix is a new push, and changed data is a new dataset version. That is why manifests and dataset records can stay in the local cache forever.</p><p class="ref">vault.py:563-580 · vault.py:767-785</p></div>
-   <div><h3>The manifest goes last</h3><p>It is the commit marker. A run folder without one is invisible, so a broken upload never leaves a broken run.</p><p class="ref">vault.py:490-494 · vault.py:575-577</p></div>
-   <div><h3>Data is stored by content</h3><p>Each data file once, under its SHA-256, shared by every run, project and named dataset. An unchanged dataset uploads nothing.</p><p class="ref">vault.py:211-212 · vault.py:406-416 · vault.py:523-533</p></div>
-   <div><h3>Few objects change</h3><p>Aliases, and project.json when the akte.yaml version goes up. project.json keeps the old definitions in its history list.</p><p class="ref">vault.py:630-637 · vault.py:456-467</p></div>
-   <div><h3>No database</h3><p>A list is an S3 prefix listing plus cached manifests. <code>akte datasets</code> reads the manifests of every project. Add an index only when that gets slow.</p><p class="ref">vault.py:556-588 · vault.py:856-894</p></div>
-   <div><h3>Library first</h3><p>cli.py reads flags and prints. vault.py holds the logic, and store.py holds the S3 calls.</p><p class="ref">cli.py · vault.py · store.py</p></div>
+   <div><h3>Runs never change</h3><p>A fix is a new push, and changed data is a new dataset version. That is why manifests and dataset records can stay in the local cache forever.</p><p class="ref">vault.py:556-573 · vault.py:760-778</p></div>
+   <div><h3>The manifest goes last</h3><p>It is the commit marker. A run folder without one is invisible, so a broken upload never leaves a broken run.</p><p class="ref">vault.py:483-487 · vault.py:568-570</p></div>
+   <div><h3>Data is stored by content</h3><p>Each data file once, under its SHA-256, shared by every run, project and named dataset. An unchanged dataset uploads nothing.</p><p class="ref">vault.py:204-205 · vault.py:399-409 · vault.py:516-526</p></div>
+   <div><h3>Few objects change</h3><p>Aliases, and project.json when the akte.yaml version goes up. project.json keeps the old definitions in its history list.</p><p class="ref">vault.py:623-630 · vault.py:449-460</p></div>
+   <div><h3>No database</h3><p>A list is a prefix listing plus cached manifests. <code>akte datasets</code> reads the manifests of every project. Add an index only when that gets slow.</p><p class="ref">vault.py:549-581 · vault.py:849-887</p></div>
+   <div><h3>Library first</h3><p>cli.py reads flags and prints. vault.py holds the logic. store.py and azure_store.py hold the storage calls, behind the methods of one Store interface.</p><p class="ref">cli.py · vault.py · store.py:23-52</p></div>
+   <div><h3>Keys stay private</h3><p>Keys never go in config.toml or .akte.toml, which people share and commit. akte init --global keeps them in credentials.toml, which only you can read, and akte logout deletes them.</p><p class="ref">credentials.py:114-128 · cli.py:311-330 · cli.py:494-514</p></div>
   </div>
  </div>
 </section>
 
-<footer class="band foot"><div class="wrap"><p>Written from the akte 0.3.0 source: 11 Python files, 3,214 lines. Line numbers refer to that version.</p></div></footer>
+<footer class="band foot"><div class="wrap"><p>Written from the akte 0.3.0 source: 13 Python files, 3,951 lines. Line numbers refer to that version.</p></div></footer>
 
 <script>
 {
@@ -384,165 +405,183 @@ const LANES=[
  {k:'L',t:'Local files',s:'disk and git'},
  {k:'C',t:'cli.py',s:'commands'},
  {k:'V',t:'vault.py',s:'Vault'},
- {k:'S',t:'store.py',s:'S3Store'},
- {k:'B',t:'S3 bucket',s:'your bucket'}
+ {k:'S',t:'store.py',s:'+ azure_store'},
+ {k:'B',t:'Bucket',s:'S3 or Azure'}
 ];
-const NAME={R:'profiles.py, tasks.py',L:'local files',C:'cli.py',V:'vault.py',S:'store.py',B:'S3 bucket'};
+const NAME={R:'profiles.py, tasks.py',L:'local files',C:'cli.py',V:'vault.py',S:'store.py or azure_store.py',B:'bucket'};
 const FLOWS={
  push:{cmd:'akte push -M out/ --build build.yaml --metrics metrics.json',
   sum:'Two phases. plan_push() reads and checks everything and writes nothing. execute_push() uploads, and it writes manifest.json last, so a push that stops halfway leaves no visible run.',
   steps:[
   'plan_push(): reads and checks, writes nothing',
-  ['C','L','load_settings()','Reads ~/.config/akte/config.toml, then .akte.toml, then the AKTE_* variables. Vault(settings) makes the S3 client, with no network call yet.','cli.py:339 · settings.py:67-79 · vault.py:171-184'],
-  ['C','V','plan_push(…)','The CLI passes the paths and options. Python code calls the same method.','cli.py:340 · vault.py:314'],
-  ['V','R','resolve task + profile','tasks.describe() gives {id, subtask, catalog}. profiles.resolve() picks the task’s own profile, unless .akte.toml names one.','vault.py:338-339'],
-  ['V','L','read akte.yaml, build.yaml','The SHA-256 of the normalised akte.yaml identifies the project definition.','vault.py:340-342'],
-  ['V','B','GET project.json','check_registration(): a project’s task and profile never change, and a different akte.yaml needs a higher version.','vault.py:343 · vault.py:239-274'],
-  ['V','L','collect files, params, metrics, git','Walks the model, config and extra paths. Flattens YAML, JSON and TOML configs into params, reads every number in the metrics file, and records the git commit, the diff and any lockfiles.','vault.py:346-373'],
-  ['V','R','check against the profile','check_project, check_build and check_metrics. One problem stops the push here, before any upload.','vault.py:375-387'],
-  ['V','B','HEAD datasets/names/…','Only when build.yaml or akte.yaml names a stored dataset as akte:<name>@<version>. A missing version or an unknown name stops the push here.','vault.py:388-391 · vault.py:535-552'],
-  ['V','L','SHA-256 of every file','akte.yaml and build.yaml join the run files. Each file becomes a FileEntry and an upload to runs/<run_id>/<kind>/….','vault.py:392-404'],
-  ['V','B','HEAD dataset, then blobs','Each data file is hashed. If datasets/<fingerprint>.json exists, every blob exists too. If not, 16 threads ask which blobs are missing.','vault.py:406-416 · datasets.py:132-147 · vault.py:518-533'],
-  ['V','V','build the Manifest','Run id, task, profile, build, params, metrics, git, files and data. On a first push, also the project.json record.','vault.py:418-467'],
-  ['V','C','PushPlan','The CLI prints warnings (uncommitted changes, values that look like secrets) and a summary. --dry-run stops here.','vault.py:468-470 · cli.py:354-369'],
+  ['C','L','load_settings()','Reads ~/.config/akte/config.toml, then .akte.toml, then the AKTE_* variables. In a terminal, _vault() first asks for a bucket or a key that akte does not have. Vault(settings) calls open_store(): S3Store, or AzureStore when the storage is azure. The store finds the key. No network call yet.','cli.py:557 · settings.py:72-84 · vault.py:171-177 · store.py:39-52 · cli.py:108-112'],
+  ['C','V','plan_push(…)','The CLI passes the paths and options. Python code calls the same method.','cli.py:558 · vault.py:307'],
+  ['V','R','resolve task + profile','tasks.describe() gives {id, subtask, catalog}. profiles.resolve() picks the task’s own profile, unless .akte.toml names one.','vault.py:331-332'],
+  ['V','L','read akte.yaml, build.yaml','The SHA-256 of the normalised akte.yaml identifies the project definition.','vault.py:333-335'],
+  ['V','B','GET project.json','check_registration(): a project’s task and profile never change, and a different akte.yaml needs a higher version.','vault.py:336 · vault.py:232-267'],
+  ['V','L','collect files, params, metrics, git','Walks the model, config and extra paths. Flattens YAML, JSON and TOML configs into params, reads every number in the metrics file, and records the git commit, the diff and any lockfiles.','vault.py:339-366'],
+  ['V','R','check against the profile','check_project, check_build and check_metrics. One problem stops the push here, before any upload.','vault.py:368-380'],
+  ['V','B','HEAD datasets/names/…','Only when build.yaml or akte.yaml names a stored dataset as akte:<name>@<version>. A missing version or an unknown name stops the push here.','vault.py:381-384 · vault.py:528-545'],
+  ['V','L','SHA-256 of every file','akte.yaml and build.yaml join the run files. Each file becomes a FileEntry and an upload to runs/<run_id>/<kind>/….','vault.py:385-397'],
+  ['V','B','HEAD dataset, then blobs','Each data file is hashed. If datasets/<fingerprint>.json exists, every blob exists too. If not, 16 threads ask which blobs are missing.','vault.py:399-409 · datasets.py:132-147 · vault.py:511-526'],
+  ['V','V','build the Manifest','Run id, task, profile, build, params, metrics, git, files and data. On a first push, also the project.json record.','vault.py:411-460'],
+  ['V','C','PushPlan','The CLI prints warnings (uncommitted changes, values that look like secrets) and a summary. --dry-run stops here.','vault.py:461-463 · cli.py:572-587'],
   'execute_push(): writes, manifest last',
-  ['C','V','execute_push(plan)','Starts the progress bar.','cli.py:371-374 · vault.py:472'],
-  ['V','B','create project.json','First push only. A conditional write (If-None-Match: *) lets only one machine register the project. A version bump overwrites the file instead.','vault.py:485-488 · vault.py:276-289 · store.py:72-91'],
-  ['V','B','PUT blobs, dataset, run files','New blobs first, then datasets/<fingerprint>.json, then the run files. Files over 64 MB go up in 64 MB parts, 8 at a time.','vault.py:489 · vault.py:509-516 · store.py:17-21 · store.py:93-94'],
-  ['V','B','PUT manifest.json, last','The commit marker. Until it exists, ls does not list the run, and show or pull report it as incomplete.','vault.py:490-494'],
-  ['V','B','PUT aliases/<name>.json','Only with --alias.','vault.py:495-496 · vault.py:630-637'],
-  ['V','C','Manifest','The CLI prints the run id. In Python, push() returns the Manifest.','vault.py:497 · cli.py:375-378']
+  ['C','V','execute_push(plan)','Starts the progress bar.','cli.py:589-592 · vault.py:465'],
+  ['V','B','create project.json','First push only. A conditional write (If-None-Match: *) lets only one machine register the project. A version bump overwrites the file instead.','vault.py:478-481 · vault.py:269-282 · store.py:140-159 · azure_store.py:177-187'],
+  ['V','B','PUT blobs, dataset, run files','New blobs first, then datasets/<fingerprint>.json, then the run files. Files over 64 MB go up in 64 MB parts, 8 at a time.','vault.py:482 · vault.py:502-509 · store.py:67-71 · store.py:161-162 · azure_store.py:32-40'],
+  ['V','B','PUT manifest.json, last','The commit marker. Until it exists, ls does not list the run, and show or pull report it as incomplete.','vault.py:483-487'],
+  ['V','B','PUT aliases/<name>.json','Only with --alias.','vault.py:488-489 · vault.py:623-630'],
+  ['V','C','Manifest','The CLI prints the run id. In Python, push() returns the Manifest.','vault.py:490 · cli.py:593-596']
  ]},
  init:{cmd:'akte init --task object-detection',
-  sum:'Sets up a project folder: .akte.toml and akte.yaml. With --global, init only writes ~/.config/akte/config.toml and tests the bucket (cli.py:218-226).',
+  sum:'Sets up a project folder: .akte.toml and akte.yaml. With --global, init asks where the runs go and for a key: see the init --global flow.',
   steps:[
-  ['C','L','read .akte.toml','Keeps the project name if init ran here before. The default name is the folder name.','cli.py:229-233'],
-  ['C','R','look up the task','The task must be in the bundled catalog of 57 Hugging Face tasks.','cli.py:234-236 · tasks.py:79-101'],
-  ['C','L','load_settings() + flags','--bucket, --region and the other flags win over the files and variables.','cli.py:239'],
-  ['C','B','HEAD bucket','vault.store.check() proves that the bucket exists and the credentials work. --no-check skips this step and the next two.','cli.py:241-244 · store.py:48-50'],
-  ['C','V','registration(name)','If the bucket already knows the project, init takes its task and profile. A different --task or --profile is an error.','cli.py:245-261'],
-  ['V','B','GET project.json','','vault.py:234-237'],
-  ['C','R','resolve the profile','Also checks that the task names a subtask when the profile needs one.','cli.py:262-270'],
-  ['C','L','write .akte.toml','Project, task and profile, plus any bucket flags. Commit this file to git.','cli.py:272 · settings.py:111-118'],
-  ['C','L','write akte.yaml','From the registered copy if the bucket has one, else from the profile template with FILL_IN fields. An existing file is checked with check_folder(), never replaced.','cli.py:278-293 · vault.py:83-102']
+  ['C','L','read .akte.toml','Keeps the project name if init ran here before. The default name is the folder name.','cli.py:422-426'],
+  ['C','R','look up the task','The task must be in the bundled catalog of 57 Hugging Face tasks.','cli.py:427-429 · tasks.py:79-101'],
+  ['C','L','load_settings() + flags','--bucket, --region and the other flags win over the files and variables.','cli.py:432'],
+  ['C','B','HEAD bucket','vault.store.check() proves that the bucket exists and the credentials work. On Azure, it lists one blob instead. --no-check skips this step and the next two.','cli.py:434-439 · store.py:110-112 · azure_store.py:148-152'],
+  ['C','V','registration(name)','If the bucket already knows the project, init takes its task and profile. A different --task or --profile is an error.','cli.py:440-456'],
+  ['V','B','GET project.json','','vault.py:227-230'],
+  ['C','R','resolve the profile','Also checks that the task names a subtask when the profile needs one.','cli.py:457-465'],
+  ['C','L','write .akte.toml','Project, task and profile, plus any bucket flags. Commit this file to git.','cli.py:467 · settings.py:116-123'],
+  ['C','L','write akte.yaml','From the registered copy if the bucket has one, else from the profile template with FILL_IN fields. An existing file is checked with check_folder(), never replaced.','cli.py:473-488 · vault.py:83-102']
+ ]},
+ setup:{cmd:'akte init --global',
+  sum:'Asks only what a push needs: where the runs go, and a key. No AWS CLI and no sign-in. In a terminal, any command that finds no bucket or no key asks the same questions (cli.py:108-112 · cli.py:333-342). In CI, environment variables give the key. akte logout deletes the saved key: see the logout flow.',
+  steps:[
+  ['C','L','load_settings()','The current answers are the defaults: Enter keeps them.','cli.py:407-414'],
+  ['C','C','ask where the runs go','s3 or azure, then the bucket (S3), or the storage account and the container (Azure). akte asks again for a name that is not valid.','cli.py:224-255'],
+  ['C','L','write config.toml','For every project on this machine. A new kind of storage drops the old endpoint and region.','cli.py:415-416 · settings.py:116-123'],
+  ['C','C','ask for a key','An access key ID and its secret (S3), or an account key or SAS token (Azure). If akte finds a key already, Enter keeps it. A key in the environment wins over a saved one, so akte does not ask then.','cli.py:258-290 · credentials.py:139-155'],
+  ['C','S','S3Store(keys=…).region()','A client that has only the new key.','cli.py:293-308 · store.py:114-118'],
+  ['S','B','HEAD bucket','Proves that the key works. AWS also names the bucket’s region in a response header. With a wrong key, akte stops here and saves nothing.','store.py:114-118'],
+  ['C','L','save the region and the key','The region goes in config.toml. The key goes in credentials.toml: akte makes the temporary file readable by you only (mode 0600) before it writes the key.','cli.py:311-330 · credentials.py:87-91 · credentials.py:114-128']
+ ]},
+ logout:{cmd:'akte logout',
+  sum:'Deletes the keys that akte saved: both, or only the one that you name (akte logout s3, akte logout azure). The bucket stays set, so the next command asks only for a key. akte does not delete keys in the environment or in ~/.aws, but it names the one that it still finds.',
+  steps:[
+  ['C','L','read credentials.toml','The saved keys: [aws] for S3 and [azure] for Azure.','cli.py:502-503 · credentials.py:67-84'],
+  ['C','L','delete the saved keys','akte writes the file again without them, or deletes the file when no key is left. It prints each deleted key, with only the start and the end of an AWS key ID.','credentials.py:94-111 · cli.py:504-507'],
+  ['C','L','look for other keys','For the storage that this machine uses: the environment, the aws_profile setting, ~/.aws, SSO and instance roles. A key that akte still finds gets a note, because akte can still reach the bucket with it.','cli.py:508-514 · credentials.py:139-171']
  ]},
  check:{cmd:'akte check --build build.yaml --metrics metrics.json',
-  sum:'The same profile checks as push, with no S3 call. Run it while you fill in akte.yaml, and before a long upload.',
+  sum:'The same profile checks as push, with no call to the bucket. Run it while you fill in akte.yaml, and before a long upload.',
   steps:[
-  ['C','L','load_settings()','Gives the task and profile from .akte.toml.','cli.py:998'],
-  ['C','L','read the metrics','Only with --metrics or --metric: every number in the file, then the --metric values on top.','cli.py:1000 · vault.py:70-80'],
-  ['C','V','check_folder()','The same checks that push runs in its step 7.','cli.py:997 · vault.py:83-102'],
+  ['C','L','load_settings()','Gives the task and profile from .akte.toml.','cli.py:1216'],
+  ['C','L','read the metrics','Only with --metrics or --metric: every number in the file, then the --metric values on top.','cli.py:1218 · vault.py:70-80'],
+  ['C','V','check_folder()','The same checks that push runs in its step 7.','cli.py:1215 · vault.py:83-102'],
   ['V','R','resolve task + profile','Offline: the catalog and the profiles ship inside the package.','vault.py:92-95'],
   ['V','L','read akte.yaml, build.yaml','build.yaml only with --build.','vault.py:96-99'],
   ['V','R','check against the profile','JSON Schema for both forms, then metric names, ranges and required metrics.','vault.py:97-101 · profiles.py:234-386'],
-  ['V','C','profile, problems','The CLI prints each problem and exits with code 1, or prints ok.','cli.py:1004-1010']
+  ['V','C','profile, problems','The CLI prints each problem and exits with code 1, or prints ok.','cli.py:1222-1228']
  ]},
  ls:{cmd:'akte ls --sort test.map',
-  sum:'No database: a list is one S3 prefix listing plus the manifests, which stay cached on your machine.',
+  sum:'No database: a list is one prefix listing plus the manifests, which stay cached on your machine.',
   steps:[
-  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:395'],
-  ['C','V','runs(project)','Committed runs, newest first.','cli.py:396 · vault.py:582-588'],
-  ['V','B','LIST runs/','One listing with a / delimiter gives every run folder.','vault.py:559-561 · store.py:105-113'],
-  ['V','L','read cached manifests','~/.cache/akte/<bucket>/<prefix>/<project>/<run_id>.json. A manifest never changes, so the cache never expires.','vault.py:569-574'],
-  ['V','B','GET new manifest.json','Only for runs that are not in the cache, 16 at a time. A folder with no manifest is a push in progress or one that stopped, and it is skipped.','vault.py:575-577 · vault.py:586-587'],
-  ['V','L','save to the cache','A temp file, then a rename, so no reader sees half a file.','vault.py:579 · vault.py:116-121'],
-  ['V','C','Manifests','Sorted by created_at, newest first.','vault.py:588'],
-  ['C','C','filter and sort','--where KEY=VALUE keeps runs with that tag. --sort ranks by a metric, highest first, or lowest first with --asc.','cli.py:397-402'],
-  ['C','V','definition(), aliases()','Without --sort, the primary metric from the registered akte.yaml. Also the alias names for the aliases column.','cli.py:410-412'],
-  ['V','B','GET project.json, aliases/','Each alias is one small JSON file.','vault.py:307-310 · vault.py:643-651'],
-  ['C','C','print the table','Run, created, aliases, message and the metric columns.','cli.py:413-428']
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:613'],
+  ['C','V','runs(project)','Committed runs, newest first.','cli.py:614 · vault.py:575-581'],
+  ['V','B','LIST runs/','One listing with a / delimiter gives every run folder.','vault.py:552-554 · store.py:173-181'],
+  ['V','L','read cached manifests','~/.cache/akte/<bucket>/<prefix>/<project>/<run_id>.json (azure/<account>/<container> in place of <bucket> on Azure). A manifest never changes, so the cache never expires.','vault.py:562-567'],
+  ['V','B','GET new manifest.json','Only for runs that are not in the cache, 16 at a time. A folder with no manifest is a push in progress or one that stopped, and it is skipped.','vault.py:568-570 · vault.py:579-580'],
+  ['V','L','save to the cache','A temp file, then a rename, so no reader sees half a file.','vault.py:572 · vault.py:116-121'],
+  ['V','C','Manifests','Sorted by created_at, newest first.','vault.py:581'],
+  ['C','C','filter and sort','--where KEY=VALUE keeps runs with that tag. --sort ranks by a metric, highest first, or lowest first with --asc.','cli.py:615-620'],
+  ['C','V','definition(), aliases()','Without --sort, the primary metric from the registered akte.yaml. Also the alias names for the aliases column.','cli.py:628-630'],
+  ['V','B','GET project.json, aliases/','Each alias is one small JSON file.','vault.py:300-303 · vault.py:636-644'],
+  ['C','C','print the table','Run, created, aliases, message and the metric columns.','cli.py:631-646']
  ]},
  show:{cmd:'akte show production',
   sum:'One run in full. The ref can be latest, an alias, a run id, or a unique start or end of a run id.',
   steps:[
-  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:439'],
-  ['C','V','get(ref)','','cli.py:440 · vault.py:612-618'],
-  ['V','B','resolve the ref','latest lists the runs. An alias reads aliases/<ref>.json. Any other ref must match exactly one run folder.','vault.py:590-610'],
-  ['V','L','cached manifest?','','vault.py:569-574'],
-  ['V','B','GET manifest.json','Only when the cache misses. No manifest means the push never finished, and show stops with an error.','vault.py:575-577 · vault.py:616-617'],
-  ['V','C','Manifest','','vault.py:618'],
-  ['C','V','aliases()','For the alias names of this run.','cli.py:445'],
-  ['V','B','LIST, GET aliases/','','vault.py:643-651'],
-  ['C','C','print the run','Run details, then metrics, build, params and the file list.','cli.py:446-477']
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:657'],
+  ['C','V','get(ref)','','cli.py:658 · vault.py:605-611'],
+  ['V','B','resolve the ref','latest lists the runs. An alias reads aliases/<ref>.json. Any other ref must match exactly one run folder.','vault.py:583-603'],
+  ['V','L','cached manifest?','','vault.py:562-567'],
+  ['V','B','GET manifest.json','Only when the cache misses. No manifest means the push never finished, and show stops with an error.','vault.py:568-570 · vault.py:609-610'],
+  ['V','C','Manifest','','vault.py:611'],
+  ['C','V','aliases()','For the alias names of this run.','cli.py:663'],
+  ['V','B','LIST, GET aliases/','','vault.py:636-644'],
+  ['C','C','print the run','Run details, then metrics, build, params and the file list.','cli.py:664-695']
  ]},
  compare:{cmd:'akte compare production latest',
   sum:'Reads two or more manifests, as show does. The comparison itself happens in cli.py.',
   steps:[
-  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:490'],
-  ['C','V','get(ref) for each ref','At least two refs.','cli.py:488-491'],
-  ['V','B','resolve, GET manifests','As in show: the cache first, then S3.','vault.py:590-618'],
-  ['V','C','Manifests','','vault.py:618'],
-  ['C','C','metrics and change','Every metric of every run, with its difference to the first run.','cli.py:502-514'],
-  ['C','C','params that differ','Params and build.* values that are not the same in every run. --all shows them all.','cli.py:516-526'],
-  ['C','C','data and code','Data fingerprint and git commit. A * marks uncommitted changes.','cli.py:528-535'],
-  ['C','C','warn on mixed definitions','Different profiles or akte.yaml versions: the scores may not be comparable.','cli.py:536-539']
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:708'],
+  ['C','V','get(ref) for each ref','At least two refs.','cli.py:706-709'],
+  ['V','B','resolve, GET manifests','As in show: the cache first, then the bucket.','vault.py:583-611'],
+  ['V','C','Manifests','','vault.py:611'],
+  ['C','C','metrics and change','Every metric of every run, with its difference to the first run.','cli.py:720-732'],
+  ['C','C','params that differ','Params and build.* values that are not the same in every run. --all shows them all.','cli.py:734-744'],
+  ['C','C','data and code','Data fingerprint and git commit. A * marks uncommitted changes.','cli.py:746-753'],
+  ['C','C','warn on mixed definitions','Different profiles or akte.yaml versions: the scores may not be comparable.','cli.py:754-757']
  ]},
  pull:{cmd:'akte pull production --with-data -o restored/',
   sum:'Downloads a run and checks the SHA-256 of every file it writes.',
   steps:[
-  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:559'],
-  ['C','V','get(ref)','Resolves the ref and reads the manifest, as in show.','cli.py:560 · vault.py:612-618'],
-  ['C','V','pull(manifest, dest)','--only picks kinds (model, config, …). --with-data adds the data files.','cli.py:561-564 · vault.py:662-682'],
-  ['V','L','already there?','Each path must stay inside dest. A file that already has the right SHA-256 is skipped, so a second pull is quick.','vault.py:689-696'],
-  ['V','B','GET run files, blobs','Run files come from runs/<run_id>/, data from blobs/. boto3 writes a temp file, then renames it.','vault.py:697 · store.py:96-100'],
-  ['V','L','verify SHA-256','A mismatch deletes the file and stops the pull.','vault.py:698-700'],
-  ['V','L','write manifest.json','A copy of the manifest goes into dest.','vault.py:683']
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:777'],
+  ['C','V','get(ref)','Resolves the ref and reads the manifest, as in show.','cli.py:778 · vault.py:605-611'],
+  ['C','V','pull(manifest, dest)','--only picks kinds (model, config, …). --with-data adds the data files.','cli.py:779-782 · vault.py:655-675'],
+  ['V','L','already there?','Each path must stay inside dest. A file that already has the right SHA-256 is skipped, so a second pull is quick.','vault.py:682-689'],
+  ['V','B','GET run files, blobs','Run files come from runs/<run_id>/, data from blobs/. The store writes a temporary file, then renames it.','vault.py:690 · store.py:164-168 · azure_store.py:202-216'],
+  ['V','L','verify SHA-256','A mismatch deletes the file and stops the pull.','vault.py:691-693'],
+  ['V','L','write manifest.json','A copy of the manifest goes into dest.','vault.py:676']
  ]},
  alias:{cmd:'akte alias set production 3fa9c1',
   sum:'An alias is a small JSON file that names a run, so you can write production instead of a run id.',
   steps:[
-  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:592'],
-  ['C','V','set_alias(name, ref)','','cli.py:592 · vault.py:630-637'],
-  ['V','V','check the name','It must start with a letter, so it never looks like a run id. latest is reserved.','vault.py:622-628 · utils.py:28'],
-  ['V','B','resolve, GET manifest','The target must be a committed run.','vault.py:634'],
-  ['V','B','PUT aliases/<name>.json','{run_id, set_at, set_by} replaces the old target. With bucket versioning on, S3 keeps every old target.','vault.py:635-636'],
-  ['V','C','run id','The CLI prints name -> run_id.','vault.py:637 · cli.py:593']
+  ['C','L','load_settings()','Finds the bucket, the prefix and the project.','cli.py:810'],
+  ['C','V','set_alias(name, ref)','','cli.py:810 · vault.py:623-630'],
+  ['V','V','check the name','It must start with a letter, so it never looks like a run id. latest is reserved.','vault.py:615-621 · utils.py:28'],
+  ['V','B','resolve, GET manifest','The target must be a committed run.','vault.py:627'],
+  ['V','B','PUT aliases/<name>.json','{run_id, set_at, set_by} replaces the old target. With versioning on (S3 bucket versioning or Azure blob versioning), every old target stays.','vault.py:628-629'],
+  ['V','C','run id','The CLI prints name -> run_id.','vault.py:630 · cli.py:811']
  ]},
  datasets:{cmd:'akte datasets',
   sum:'Lists the stored datasets and the datasets that runs name by source, with the runs that used each one. There is no index: it reads the dataset records and the manifests of every run, from the local cache when it can.',
   steps:[
-  ['C','L','load_settings()','Finds the bucket and the prefix.','cli.py:646'],
-  ['C','V','datasets(project)','With -p, only the datasets that the runs of one project used. Without it, every project.','cli.py:646 · vault.py:856-859'],
-  ['V','B','LIST datasets/','Each datasets/<fingerprint>.json is one stored dataset.','vault.py:860 · vault.py:808-816'],
-  ['V','B','LIST, GET datasets/names/','Every named version. A version record never changes, so it stays in the local cache after its first read.','vault.py:861-866 · vault.py:787-806 · vault.py:772-785'],
-  ['V','B','LIST projects/','One listing gives every project.','vault.py:868 · vault.py:556-557'],
-  ['V','B','GET project.json','The registered akte.yaml forms, the current one and the ones in the history list, by SHA-256.','vault.py:869 · vault.py:850-854'],
-  ['V','B','LIST runs/, GET manifests','As in ls: the cache first, then S3 for the new runs.','vault.py:870 · vault.py:582-588'],
-  ['V','V','find the uses','A data fingerprint gives a stored dataset, used as data. Each mapping with a source in the run’s build.yaml or akte.yaml gives a reference, used as data.train or eval_sets.test for example. akte:<name>@<version> joins its stored dataset.','vault.py:871-885 · datasets.py:103-114'],
-  ['V','C','Datasets','Most recently used first. The uses of each dataset are newest first.','vault.py:886-894'],
-  ['C','C','print the table','Dataset, kind, fingerprint, revision, files, size, runs and the last use.','cli.py:653-668']
+  ['C','L','load_settings()','Finds the bucket and the prefix.','cli.py:864'],
+  ['C','V','datasets(project)','With -p, only the datasets that the runs of one project used. Without it, every project.','cli.py:864 · vault.py:849-852'],
+  ['V','B','LIST datasets/','Each datasets/<fingerprint>.json is one stored dataset.','vault.py:853 · vault.py:801-809'],
+  ['V','B','LIST, GET datasets/names/','Every named version. A version record never changes, so it stays in the local cache after its first read.','vault.py:854-859 · vault.py:780-799 · vault.py:765-778'],
+  ['V','B','LIST projects/','One listing gives every project.','vault.py:861 · vault.py:549-550'],
+  ['V','B','GET project.json','The registered akte.yaml forms, the current one and the ones in the history list, by SHA-256.','vault.py:862 · vault.py:843-847'],
+  ['V','B','LIST runs/, GET manifests','As in ls: the cache first, then the bucket for the new runs.','vault.py:863 · vault.py:575-581'],
+  ['V','V','find the uses','A data fingerprint gives a stored dataset, used as data. Each mapping with a source in the run’s build.yaml or akte.yaml gives a reference, used as data.train or eval_sets.test for example. akte:<name>@<version> joins its stored dataset.','vault.py:864-878 · datasets.py:103-114'],
+  ['V','C','Datasets','Most recently used first. The uses of each dataset are newest first.','vault.py:879-887'],
+  ['C','C','print the table','Dataset, kind, fingerprint, revision, files, size, runs and the last use.','cli.py:871-886']
  ]},
  'datasets-push':{cmd:'akte datasets push data/ -n cylinder-kh -m "PyFR export"',
   sum:'Stores a dataset without a run, under a name and a version. It has the same two phases as push: plan_dataset_push() writes nothing, and execute_dataset_push() writes the name record last.',
   steps:[
   'plan_dataset_push(): reads and checks, writes nothing',
-  ['C','L','load_settings()','Finds the bucket and the prefix. A dataset belongs to the bucket, not to one project.','cli.py:750'],
-  ['C','V','plan_dataset_push(…)','The paths, the name, and the optional --version and -m message.','cli.py:751 · vault.py:704-709'],
-  ['V','V','check name and version','Letters, digits, ., _ and -, with a letter or a digit first.','vault.py:710-716 · datasets.py:27-28'],
-  ['V','L','SHA-256 of every file','hash_files() walks the paths. fingerprint() hashes the sorted list of hashes and paths, so the same files always give the same fingerprint.','vault.py:717-719 · datasets.py:132-147'],
-  ['V','B','LIST, GET datasets/names/…','The versions of this name, from the local cache when it can.','vault.py:720 · vault.py:787-806'],
-  ['V','V','next version, or unchanged','If the newest version has the same fingerprint, there is nothing to do. If not, the version is the next of v1, v2, … A --version that exists with other files is an error.','vault.py:721-730 · datasets.py:126-129'],
-  ['V','B','HEAD dataset, then blobs','As in push: if datasets/<fingerprint>.json exists, every blob exists too. If not, 16 threads ask which blobs are missing.','vault.py:741 · vault.py:518-533'],
-  ['V','C','DatasetPushPlan','The CLI prints unchanged, or the file count and the new blobs. --dry-run stops here.','vault.py:742 · cli.py:752-762'],
+  ['C','L','load_settings()','Finds the bucket and the prefix. A dataset belongs to the bucket, not to one project.','cli.py:968'],
+  ['C','V','plan_dataset_push(…)','The paths, the name, and the optional --version and -m message.','cli.py:969 · vault.py:697-702'],
+  ['V','V','check name and version','Letters, digits, ., _ and -, with a letter or a digit first.','vault.py:703-709 · datasets.py:27-28'],
+  ['V','L','SHA-256 of every file','hash_files() walks the paths. fingerprint() hashes the sorted list of hashes and paths, so the same files always give the same fingerprint.','vault.py:710-712 · datasets.py:132-147'],
+  ['V','B','LIST, GET datasets/names/…','The versions of this name, from the local cache when it can.','vault.py:713 · vault.py:780-799'],
+  ['V','V','next version, or unchanged','If the newest version has the same fingerprint, there is nothing to do. If not, the version is the next of v1, v2, … A --version that exists with other files is an error.','vault.py:714-723 · datasets.py:126-129'],
+  ['V','B','HEAD dataset, then blobs','As in push: if datasets/<fingerprint>.json exists, every blob exists too. If not, 16 threads ask which blobs are missing.','vault.py:734 · vault.py:511-526'],
+  ['V','C','DatasetPushPlan','The CLI prints unchanged, or the file count and the new blobs. --dry-run stops here.','vault.py:735 · cli.py:970-980'],
   'execute_dataset_push(): writes, the name last',
-  ['C','V','execute_dataset_push(plan)','Starts the progress bar.','cli.py:763-766 · vault.py:744-747'],
-  ['V','B','PUT blobs, dataset','New blobs first, then datasets/<fingerprint>.json.','vault.py:748 · vault.py:509-516'],
-  ['V','B','create <name>/<version>.json','Written last, with a conditional write (If-None-Match: *). If another push took this version first, this push stops, and you push again.','vault.py:749-751 · store.py:72-91'],
-  ['V','C','DatasetVersion','The CLI prints the version. A build names it as akte:cylinder-kh@v1.','vault.py:752 · cli.py:767-770']
+  ['C','V','execute_dataset_push(plan)','Starts the progress bar.','cli.py:981-984 · vault.py:737-740'],
+  ['V','B','PUT blobs, dataset','New blobs first, then datasets/<fingerprint>.json.','vault.py:741 · vault.py:502-509'],
+  ['V','B','create <name>/<version>.json','Written last, with a conditional write (If-None-Match: *). If another push took this version first, this push stops, and you push again.','vault.py:742-744 · store.py:140-159'],
+  ['V','C','DatasetVersion','The CLI prints the version. A build names it as akte:cylinder-kh@v1.','vault.py:745 · cli.py:985-988']
  ]},
  'datasets-pull':{cmd:'akte datasets pull cylinder-kh@v1',
   sum:'Downloads a stored dataset and checks the SHA-256 of every file it writes. The default folder is the ref with - for @, here cylinder-kh-v1/. The download code is the same as in pull.',
   steps:[
-  ['C','L','load_settings()','Finds the bucket and the prefix.','cli.py:728'],
-  ['C','V','resolve_dataset(ref)','name@version, a name (its newest version), or a fingerprint or a unique start of one. akte: in front is allowed.','cli.py:729 · vault.py:825-848'],
-  ['V','B','LIST, GET datasets/names/…','The versions of the name, from the local cache when it can. The version gives the fingerprint. A fingerprint ref needs a HEAD request or a LIST of datasets/ instead.','vault.py:828-848 · vault.py:787-806'],
-  ['C','V','dataset_files(fingerprint)','For the file count and the progress bar.','cli.py:730 · vault.py:818-823'],
-  ['V','B','GET datasets/<fingerprint>.json','The path, size and SHA-256 of each file. It stays in the local cache after the first read.','vault.py:820 · vault.py:772-785'],
-  ['C','V','pull_dataset(fingerprint, dest)','A whole fingerprint resolves with one HEAD request, and the file list comes from the cache.','cli.py:731-733 · vault.py:906-912 · vault.py:828-830'],
-  ['V','L','already there?','As in pull: each path must stay inside dest, and a file that already has the right SHA-256 is skipped.','vault.py:689-696'],
-  ['V','B','GET blobs','Each file from blobs/sha256/, by its content hash.','vault.py:697 · store.py:96-100'],
-  ['V','L','verify SHA-256','A mismatch deletes the file and stops the pull.','vault.py:698-700'],
-  ['C','C','print the result','The file count, the ref and the folder.','cli.py:734']
+  ['C','L','load_settings()','Finds the bucket and the prefix.','cli.py:946'],
+  ['C','V','resolve_dataset(ref)','name@version, a name (its newest version), or a fingerprint or a unique start of one. akte: in front is allowed.','cli.py:947 · vault.py:818-841'],
+  ['V','B','LIST, GET datasets/names/…','The versions of the name, from the local cache when it can. The version gives the fingerprint. A fingerprint ref needs a HEAD request or a LIST of datasets/ instead.','vault.py:821-841 · vault.py:780-799'],
+  ['C','V','dataset_files(fingerprint)','For the file count and the progress bar.','cli.py:948 · vault.py:811-816'],
+  ['V','B','GET datasets/<fingerprint>.json','The path, size and SHA-256 of each file. It stays in the local cache after the first read.','vault.py:813 · vault.py:765-778'],
+  ['C','V','pull_dataset(fingerprint, dest)','A whole fingerprint resolves with one HEAD request, and the file list comes from the cache.','cli.py:949-951 · vault.py:899-905 · vault.py:821-823'],
+  ['V','L','already there?','As in pull: each path must stay inside dest, and a file that already has the right SHA-256 is skipped.','vault.py:682-689'],
+  ['V','B','GET blobs','Each file from blobs/sha256/, by its content hash.','vault.py:690 · store.py:164-168'],
+  ['V','L','verify SHA-256','A mismatch deletes the file and stops the pull.','vault.py:691-693'],
+  ['C','C','print the result','The file count, the ref and the folder.','cli.py:952']
  ]}
 };
 const ROWS=[];
@@ -605,7 +644,7 @@ function pick(k){
  $('#cl').textContent=f.cmd;
  $('#sum').textContent=f.sum;
  const count=f.steps.filter(s=>typeof s!=='string').length;
- svg.setAttribute('aria-label',`Sequence diagram of akte ${$('#b-'+k).textContent}: ${count} numbered calls between cli.py, vault.py, the task rules, store.py, local files and the S3 bucket.`);
+ svg.setAttribute('aria-label',`Sequence diagram of akte ${$('#b-'+k).textContent}: ${count} numbered calls between cli.py, vault.py, the task rules, store.py, local files and the bucket.`);
  renderList();
  draw();
 }
